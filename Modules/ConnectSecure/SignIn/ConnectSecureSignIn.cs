@@ -52,7 +52,12 @@ internal sealed class ConnectSecureSignIn {
     internal const string ServiceTokenPath = "/w/authorize";
     internal const string Scope = "openid profile email offline_access urn:zitadel:iam:user:resourceowner";
 
+    private const string OrganizationScope = " urn:zitadel:iam:org:id:";
+
     private const int MaxHops = 20;
+    private static readonly TimeSpan SsoCheckTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan SsoCheckLifetime = TimeSpan.FromHours(1);
+    private static readonly TimeSpan SsoCheckRetry = TimeSpan.FromMinutes(1);
     private const char RefreshSeparator = '|';
     private static readonly TimeSpan ServiceTokenFallbackLifetime = TimeSpan.FromMinutes(15);
 
@@ -61,6 +66,8 @@ internal sealed class ConnectSecureSignIn {
     private readonly TimeProvider _time;
     private readonly ILogger<ConnectSecureSignIn> _logger;
     private readonly ConcurrentDictionary<string, (string Credential, DateTimeOffset Expires)> _serviceTokens = new(StringComparer.Ordinal);
+
+    private volatile SsoCheck? _ssoCheck;
 
     public ConnectSecureSignIn(
         ConnectSecureSettings settings, IHttpClientFactory httpClientFactory, ILogger<ConnectSecureSignIn> logger, TimeProvider? time = null) {
@@ -88,6 +95,55 @@ internal sealed class ConnectSecureSignIn {
             state, username, password, totp, cancellationToken).ConfigureAwait(false);
         return await RedeemAsync(tenant, code, verifier, username, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>Whether ConnectSecure offers an external identity provider for this tenant; false when that can't be checked.</summary>
+    internal async Task<bool> TenantUsesSsoAsync(CancellationToken cancellationToken) {
+        if (_ssoCheck is { } known && known.Expires > _time.GetUtcNow()) {
+            return known.UsesSso;
+        }
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(SsoCheckTimeout);
+        bool? usesSso = null;
+        try {
+            usesSso = await ReadTenantSsoAsync(timeout.Token).ConfigureAwait(false);
+        } catch (Exception ex) when (ex is ConnectSecureSignInException or HttpRequestException or System.Text.RegularExpressions.RegexMatchTimeoutException
+            || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested)) {
+            _logger.LogWarning("Couldn't check whether this tenant uses SSO | error={Error}", ex.GetType().Name);
+        }
+        _ssoCheck = new SsoCheck(usesSso ?? false, _time.GetUtcNow() + (usesSso is null ? SsoCheckRetry : SsoCheckLifetime));
+        return usesSso ?? false;
+    }
+
+    private async Task<bool?> ReadTenantSsoAsync(CancellationToken cancellationToken) {
+        var tenant = await FindTenantAsync(cancellationToken).ConfigureAwait(false);
+        var issuer = new Uri(_settings.AuthUrl);
+        var cookies = new CookieContainer();
+        // Providers are listed only on a login page scoped to the tenant's organization.
+        var url = new Uri(AuthorizeUrl(tenant.ClientId, Base64Url(RandomNumberGenerator.GetBytes(16)),
+            Base64Url(RandomNumberGenerator.GetBytes(32)), Scope + OrganizationScope + tenant.TenantId));
+        for (var hop = 0; hop < MaxHops; hop++) {
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            if (cookies.GetCookieHeader(url) is { Length: > 0 } cookieHeader) {
+                request.Headers.Add("Cookie", cookieHeader);
+            }
+            using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
+            StoreCookies(cookies, url, response);
+            if (response.Headers.Location is { } location && (int)response.StatusCode is >= 300 and < 400) {
+                var target = location.IsAbsoluteUri ? location : new Uri(url, location);
+                if (!SameOrigin(target, issuer)) {
+                    return IsRedirectUri(target) ? null : true;
+                }
+                url = target;
+                continue;
+            }
+            return response.IsSuccessStatusCode
+                ? LoginPageReader.OffersExternalProvider(await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false))
+                : null;
+        }
+        return null;
+    }
+
+    private sealed record SsoCheck(bool UsesSso, DateTimeOffset Expires);
 
     internal async Task<PortalSignIn> StartPortalSignInAsync(CancellationToken cancellationToken) {
         var tenant = await FindTenantAsync(cancellationToken).ConfigureAwait(false);
@@ -253,12 +309,12 @@ internal sealed class ConnectSecureSignIn {
         return new ConnectSecureTenant(clientId, tenantId, podId);
     }
 
-    private string AuthorizeUrl(string clientId, string state, string verifier) {
+    private string AuthorizeUrl(string clientId, string state, string verifier, string scope = Scope) {
         var query = new Dictionary<string, string> {
             ["client_id"] = clientId,
             ["redirect_uri"] = _settings.RedirectUri,
             ["response_type"] = "code",
-            ["scope"] = Scope,
+            ["scope"] = scope,
             ["state"] = state,
             ["code_challenge"] = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))),
             ["code_challenge_method"] = "S256"

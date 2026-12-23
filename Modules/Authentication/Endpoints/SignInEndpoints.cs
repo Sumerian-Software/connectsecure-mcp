@@ -43,9 +43,11 @@ internal static class SignInEndpoints {
             ? ServerPages.ApiKeySignIn(config, state!, Requester(pending))
             : Expired(config);
 
-    private static IResult Page(AppConfig config, IOAuthFlowStore flowStore, [FromQuery] string? state) =>
+    private static async Task<IResult> Page(
+        AppConfig config, IOAuthFlowStore flowStore, ConnectSecureSignIn signIn, [FromQuery] string? state, CancellationToken cancellationToken) =>
         TryPeek(flowStore, state, out var pending)
-            ? ServerPages.SignIn(config, state!, Requester(pending))
+            ? ServerPages.SignIn(config, state!, Requester(pending),
+                offerPassword: !await signIn.TenantUsesSsoAsync(cancellationToken).ConfigureAwait(false))
             : Expired(config);
 
     private static IResult Expired(AppConfig config) => ServerPages.Message(config, "Sign-in expired",
@@ -160,7 +162,8 @@ internal static class SignInEndpoints {
             try {
                 started = await signIn.StartPortalSignInAsync(cancellationToken).ConfigureAwait(false);
             } catch (ConnectSecureSignInException ex) {
-                return ServerPages.SignIn(config, state!, Requester(pending), ex.Message);
+                return ServerPages.SignIn(config, state!, Requester(pending), ex.Message,
+                    offerPassword: !await signIn.TenantUsesSsoAsync(cancellationToken).ConfigureAwait(false));
             }
             if (!TryTake(flowStore, state, out pending)) {
                 return Expired(config);

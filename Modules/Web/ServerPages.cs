@@ -28,7 +28,8 @@ internal static class ServerPages {
             "Restart your MCP client to try again.", tone: "error"));
     }
 
-    internal static IResult SignIn(AppConfig config, string state, string requester, string? error = null, string? email = null) =>
+    internal static IResult SignIn(
+        AppConfig config, string state, string requester, string? error = null, string? email = null, bool offerPassword = true) =>
         Render<SignInPage>(config, new() {
             [nameof(SignInPage.Tenant)] = config.ConnectSecure.Tenant,
             [nameof(SignInPage.Requester)] = requester,
@@ -36,6 +37,7 @@ internal static class ServerPages {
             [nameof(SignInPage.State)] = state,
             [nameof(SignInPage.PortalSignInUrl)] = SignInEndpoints.PortalSignInUrl(config, state),
             [nameof(SignInPage.ApiKeySignInUrl)] = SignInEndpoints.ApiKeySignInUrl(config, state),
+            [nameof(SignInPage.OfferPassword)] = offerPassword,
             [nameof(SignInPage.Email)] = email,
             [nameof(SignInPage.Error)] = error
         });
