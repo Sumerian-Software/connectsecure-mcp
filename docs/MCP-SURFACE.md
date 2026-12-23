@@ -45,8 +45,6 @@ The opt-in `proposals` toolset lets anyone, a model or a headless runner include
 - **Reject or expire:** `cs_proposal_reject` stops a proposal for good. Pending proposals expire after `CS_PROPOSAL_TTL_HOURS` (default 24). At most `CS_PROPOSAL_MAX_PENDING` (default 200) can be pending at once, and decided proposals are kept for 7 days.
 - **Who sees what:** proposals for assets a user can't see in ConnectSecure are hidden from them. A proposal's reason was written by its proposer and is flagged as untrusted.
 
-The optional alert worker files proposals on its own: see [SETUP.md#alert-worker](SETUP.md#alert-worker).
-
 Proposals are kept in memory, or in Redis when the Redis token store is configured, so they're shared across replicas. The `review_proposals` prompt walks a person through the pending ones, and the `cs://proposals` resource updates when they change.
 
 Turn the `actions` toolset on only for deployments whose users should be able to change live systems through an assistant. ConnectSecure's roles still apply on top.

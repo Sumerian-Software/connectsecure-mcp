@@ -14,7 +14,7 @@ Release history is in [GitHub Releases](https://github.com/Sumerian-Software/con
 ### Sign in as yourself
 - **Real per-user sessions:** users sign in with their ConnectSecure email, password and two-factor code, or on ConnectSecure's own pages with SSO or a passkey. ConnectSecure issues them their own token, so their role decides what the assistant can see and do. No shared client id and secret sits behind the tools.
 - **No setup in ConnectSecure:** the server signs users in the way the ConnectSecure portal does. You give it your pod URL and company name.
-- **API keys only for headless use:** scheduled runners and the alert worker have no one to sign in, so those can use an API key.
+- **API keys only for headless use:** scheduled runners have no one to sign in, so those can use an API key.
 - **Limits:** with a password sign-in, the password passes through this server. SSO and passkey sign-ins need one address copied from the portal and pasted back. Read [how sign-in works](docs/SETUP.md#how-sign-in-works) before you deploy it.
 
 ### Typed tools for day-to-day vulnerability work
@@ -30,7 +30,6 @@ Release history is in [GitHub Releases](https://github.com/Sumerian-Software/con
 - **Triggers:** route alert events, cron schedules or on-demand fires to any external runner as HMAC-signed CloudEvents 1.0 ([docs/triggers.example.json](docs/triggers.example.json)).
 - **Claude Code channel:** push new alert events into a running Claude Code session (`--channel`).
 - **Approve later:** a model or runner proposes a write (`cs_proposal_create`); a technician approves it from any client that can confirm, and it runs once, as them.
-- **Alert worker:** alerts matching your rules are investigated by a model of your choice (any OpenAI-compatible API or Anthropic), read-only, which can propose a fix for a technician to approve.
 
 ### Production deployment
 - One binary, three modes: desktop **stdio**, **Docker** (HTTP) and **Kubernetes** (Helm; non-root, read-only rootfs, NetworkPolicy).

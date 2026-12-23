@@ -133,7 +133,7 @@ internal partial class ConnectSecureMcpTools {
         var hash = Blank(content_hash)?.ToLowerInvariant();
         var tenant = ConnectSecureReadCache.TenantKey(config);
         if (await IsServiceSessionAsync(httpContextAccessor, tokenStore, clientCredentials, cancellationToken).ConfigureAwait(false)) {
-            throw new ToolInputException("a headless session (client_credentials or the alert worker) can propose but never approve: a person approves");
+            throw new ToolInputException("a headless session (client_credentials) can propose but never approve: a person approves");
         }
         var proposal = await VisibleProposalAsync(store, tenant, key, clientFactory, httpContextAccessor, cancellationToken).ConfigureAwait(false);
         if (proposal is null) {
@@ -240,8 +240,7 @@ internal partial class ConnectSecureMcpTools {
             || await tokenStore.GetSessionAsync(sessionId, cancellationToken).ConfigureAwait(false) is not { ClientId: { } clientId }) {
             return false;
         }
-        return clientId == AlertWorker.AlertWorkerOptions.ClientId
-            || (clientCredentials is { ServiceClientId.Length: > 0 } service && clientId == service.ServiceClientId);
+        return clientCredentials is { ServiceClientId.Length: > 0 } service && clientId == service.ServiceClientId;
     }
 
     /// <summary>The proposal if the caller can see its asset; null when nobody is signed in. Hidden proposals read as unknown.</summary>

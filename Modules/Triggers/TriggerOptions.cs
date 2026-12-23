@@ -357,7 +357,7 @@ internal sealed partial record TriggerOptions {
         return result;
     }
 
-    internal static TriggerConditions ParseConditions(JsonElement item, string where, List<string> errors) {
+    private static TriggerConditions ParseConditions(JsonElement item, string where, List<string> errors) {
         if (!item.TryGetProperty("conditions", out var c)) {
             return new TriggerConditions();
         }
