@@ -2,7 +2,6 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using ConnectSecureMcp.Modules.AlertWorker;
 using ConnectSecureMcp.Modules.Common.Models;
 using ConnectSecureMcp.Modules.Common.Security;
 using ConnectSecureMcp.Modules.Mcp;
@@ -43,8 +42,7 @@ internal static class ConnectSecureWebhookEndpoint {
     private static async Task<IResult> HandleAsync(
         HttpContext http, ConnectSecureReadCache cache, ConnectSecureSettings config, ILoggerFactory loggerFactory,
         IEventInbox inbox, EventInboxMetrics metrics, McpToolsets toolsets,
-        IMcpResourceNotifier resourceNotifier, TriggerEventRouter triggerRouter, TriggerOptions triggerOptions, AlertWorkerService alertWorker,
-        AlertWorkerOptions alertWorkerOptions) {
+        IMcpResourceNotifier resourceNotifier, TriggerEventRouter triggerRouter, TriggerOptions triggerOptions) {
         var logger = loggerFactory.CreateLogger(typeof(ConnectSecureWebhookEndpoint));
         if (!IsAuthorized(http.Request.Headers.Authorization.ToString())) {
             logger.LogWarning("ConnectSecure webhook rejected — bad credentials | ip={Ip}",
@@ -72,12 +70,11 @@ internal static class ConnectSecureWebhookEndpoint {
             records.Count == 0 ? "none" : string.Join(",", records), tenantWide);
         var deliveries = EventInboxDeliveries.Parse(body);
         IReadOnlyDictionary<string, string>? eventIds = null;
-        if (toolsets.EnabledToolsets.Contains(McpToolsets.Events) || triggerOptions.Enabled || alertWorkerOptions.Enabled) {
+        if (toolsets.EnabledToolsets.Contains(McpToolsets.Events) || triggerOptions.Enabled) {
             eventIds = await AppendToInboxAsync(inbox, metrics, logger, tenant, deliveries, http.RequestAborted).ConfigureAwait(false);
         }
         await NotifyResourcesAsync(resourceNotifier, deliveries, toolsets, http.RequestAborted).ConfigureAwait(false);
         await triggerRouter.RouteAsync(tenant, deliveries, eventIds, http.RequestAborted).ConfigureAwait(false);
-        await alertWorker.EnqueueAsync(tenant, deliveries, eventIds, http.RequestAborted).ConfigureAwait(false);
         return Results.NoContent();
     }
 

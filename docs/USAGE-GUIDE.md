@@ -74,10 +74,6 @@ Later, from any client that can show a confirmation prompt, start from **`review
 
 This works even where the `actions` toolset is off: the assistant can't run anything itself, but a person can approve exactly what it proposed.
 
-## Letting the alert worker investigate first
-
-If the operator has turned on the alert worker ([SETUP.md#alert-worker](SETUP.md#alert-worker)), alerts that match its rules are investigated before you see them. Look for its summary on the completed inbox event, and for proposals whose reason starts with `[alert worker, rule …]`. Review those with **`review_proposals`** like any other: the worker never changes anything itself.
-
 ## Automating with a runner
 
 To have alerts or a schedule kick off work in an external system, configure triggers (`CS_TRIGGERS_FILE`) and point them at a runner. [INTEROP-SPEC.md](INTEROP-SPEC.md) covers the deliveries, verifying their signatures, getting a headless token, and a runner lifecycle that stays within the write policy. From a chat, `cs_triggers_list` shows the configured triggers and `cs_trigger_fire` fires an on-demand one by hand.

@@ -8,7 +8,6 @@
 - [Connecting MCP clients](#connecting-mcp-clients)
 - [Alert webhook](#alert-webhook)
 - [Headless callers (client_credentials)](#headless-callers-client_credentials)
-- [Alert worker](#alert-worker)
 - [Configuration](#configuration)
 - [Configuration reference](#configuration-reference)
 
@@ -141,26 +140,6 @@ CS_SERVICE_API_KEY_FILE=/run/secrets/cs/service_api_key
 
 Calls made with those tokens act as the ConnectSecure user the API key was created for. The server exchanges the key for a short-lived token at ConnectSecure's documented `/w/authorize` endpoint. [INTEROP-SPEC.md](INTEROP-SPEC.md) covers the token request, trigger deliveries and signature verification for runner authors.
 
-## Alert worker
-
-The optional alert worker investigates alerts that match rules you write, and can propose a fix for a technician to approve. It never changes anything itself: it reads through this server's own MCP tools as a ConnectSecure user you choose, and its only way to act is a proposal ([MCP-SURFACE.md#proposals](MCP-SURFACE.md#proposals)).
-
-It needs HTTP mode, the alert webhook, the `proposals` toolset (`MCP_TOOLSETS=default,proposals`), a rules file, a model, and a ConnectSecure API key:
-
-```env
-CS_ALERT_WORKER_RULES_FILE=/app/config/alert-worker.json
-CS_ALERT_WORKER_PROVIDER=openai        # any OpenAI-compatible API, or anthropic
-CS_ALERT_WORKER_MODEL=<model name>
-CS_ALERT_WORKER_API_KEY_FILE=/run/secrets/alert-worker/model_key
-CS_ALERT_WORKER_CS_API_KEY_FILE=/run/secrets/alert-worker/cs_key
-```
-
-- **Provider:** `openai` speaks the chat completions API with tools, which OpenAI, Azure OpenAI, Ollama, vLLM, LiteLLM, OpenRouter and Gemini's OpenAI-compatible endpoint all accept; set `CS_ALERT_WORKER_BASE_URL` for anything but OpenAI (for example `http://ollama:11434/v1`, or an Azure deployment URL with `?api-version=…` and `CS_ALERT_WORKER_API_KEY_HEADER=api-key`). `anthropic` speaks the Messages API. No key is sent when `CS_ALERT_WORKER_API_KEY` is unset, for local models.
-- **Identity:** every read and proposal runs as the ConnectSecure user that owns `CS_ALERT_WORKER_CS_API_KEY`. Give it a role that can read what the rules need and nothing more. Its sessions can propose but never approve.
-- **Rules:** only alerts that match a rule are investigated. Each rule names its events, conditions (as in triggers: `severities`, `alert_types`, `asset_ids` and their `exclude_` forms), instructions for the model, the read-only tools it may use (`read_tools`, a safe default set when omitted), the writes it may propose (`propose_tools`, none when omitted), whether to complete the inbox event with a summary (`complete_event`), and optional `model`, `max_tokens` and `timeout_seconds`. See [alert-worker.example.json](alert-worker.example.json). The server refuses to start when the file has an unknown field, a write in `read_tools`, or no enabled rule.
-- **Limits:** each alert runs at most once per rule. Runs are capped per UTC day (`CS_ALERT_WORKER_MAX_RUNS_PER_DAY`, default 50, shared across replicas with Redis), per run in tokens (`CS_ALERT_WORKER_MAX_TOKENS`, default 60000) and time (`CS_ALERT_WORKER_TIMEOUT_SECONDS`, default 180), and at 12 model calls. Everything ConnectSecure returns is passed to the model marked as untrusted data.
-- **Where results go:** a proposal (its reason starts with `[alert worker, rule <name>]`), the summary on the inbox event when `complete_event` is true, and a log line per run with the outcome and token count.
-
 ## Configuration
 
 The server reads each setting from an environment variable, and otherwise from the project's [user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets), which live in your user profile outside the checkout. An environment variable wins over a user secret of the same name.
@@ -205,12 +184,6 @@ The server reads each setting from an environment variable, and otherwise from t
 | `CS_WEBHOOK_SECRET` | | Turns on `/webhooks/connectsecure`; at least 32 characters |
 | `MCP_ALLOW_HTTP_URLS` | | HTTP mode refuses `http://` for `CS_URL`, `AUTH_BASE_URL`, `CS_PUBLIC_URL` and the ConnectSecure URLs unless they're localhost; `1` skips that (local testing only) |
 | `CS_TRIGGERS_FILE` | | Outbound trigger routes |
-| `CS_ALERT_WORKER_RULES_FILE` | | Turns on the alert worker; see [Alert worker](#alert-worker) |
-| `CS_ALERT_WORKER_PROVIDER`, `CS_ALERT_WORKER_MODEL`, `CS_ALERT_WORKER_BASE_URL` | , , provider's own | `openai` (any OpenAI-compatible API) or `anthropic`; the model; the API base URL |
-| `CS_ALERT_WORKER_API_KEY` (`_FILE`), `CS_ALERT_WORKER_API_KEY_HEADER` | | The model provider's key, and the header to send it in when not the provider's default |
-| `CS_ALERT_WORKER_CS_API_KEY` (`_FILE`) | | The ConnectSecure API key the worker reads and proposes as |
-| `CS_ALERT_WORKER_MAX_RUNS_PER_DAY`, `CS_ALERT_WORKER_MAX_TOKENS`, `CS_ALERT_WORKER_TIMEOUT_SECONDS` | `50`, `60000`, `180` | Daily run cap, and per-run token and time limits |
-| `CS_ALERT_WORKER_MCP_URL` | `http://127.0.0.1:<HTTP_PORT>/mcp` | Where the worker reaches this server's MCP endpoint |
 | `CS_PROPOSAL_TTL_HOURS`, `CS_PROPOSAL_MAX_PENDING` | `24`, `200` | How long a proposal waits for approval (1-168 hours), and how many can be pending at once; see [MCP-SURFACE.md#proposals](MCP-SURFACE.md#proposals) |
 | `MCP_DCR_ALLOWED_REDIRECT_URIS`, `MCP_DCR_INITIAL_ACCESS_TOKEN` | | Client registration guards (HTTP mode needs one) |
 | `MCP_CORS_ALLOWED_ORIGINS` | | Browser origins allowed to call the server |

@@ -25,8 +25,6 @@ internal static class ProposalActions {
             ConnectSecureMcpTools.CreateReportPlan(a.Int("company_id") ?? 0, a.Str("report_id")))
     };
 
-    internal static IReadOnlyCollection<string> Tools => Specs.Keys;
-
     /// <summary>Validates <paramref name="arguments"/> for <paramref name="tool"/>; returns the plan and the canonical arguments.</summary>
     internal static (WritePlan Plan, string Canonical) Build(string tool, JsonElement arguments) {
         var name = McpToolsets.NormalizeName(tool?.Trim() ?? "");
