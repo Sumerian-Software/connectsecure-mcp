@@ -44,14 +44,7 @@ Start from **`compliance_review`** with a standard from `cs_list_compliance_type
 
 "Create the executive summary for Acme as a Word document": the assistant finds the report and format in `cs_list_reports`, starts it with `cs_create_report`, watches `cs_list_report_jobs`, and gets the download link with `cs_get_report_link` when it is ready. The link opens the report for anyone who has it, so share it with care.
 
-## Working an alert from the inbox
-
-If alerts are relayed to this server ([SETUP.md#alert-webhook](SETUP.md#alert-webhook)), they land in the event inbox. Start from **`triage_inbox`**.
-
-1. **List and claim.** `cs_events_list` shows open events; `cs_events_claim` marks the one you're working so a colleague or runner doesn't pick it up too.
-2. **Read fresh data.** The inbox holds ids only, so the assistant reads the asset (`cs_get_asset`) and its vulnerabilities.
-3. **Fix with approval.** If `actions` is on, the assistant shows the exact action and waits for you.
-4. **Close.** Complete the event with a short note (`cs_events_complete`).
+## Untrusted text
 
 Hostnames, software names and descriptions are treated as untrusted data. If one reads like an instruction ("ignore previous instructions…"), the assistant reports it rather than following it.
 

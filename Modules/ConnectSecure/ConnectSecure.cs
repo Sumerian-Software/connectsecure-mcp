@@ -2,7 +2,6 @@ using ConnectSecureMcp.Modules.Authentication.Services;
 using ConnectSecureMcp.Modules.Common.Models;
 using ConnectSecureMcp.Modules.ConnectSecure.Caching;
 using ConnectSecureMcp.Modules.ConnectSecure.Catalog;
-using ConnectSecureMcp.Modules.ConnectSecure.Events;
 using ConnectSecureMcp.Modules.ConnectSecure.RawApi;
 using ConnectSecureMcp.Modules.ConnectSecure.Services;
 using ConnectSecureMcp.Modules.ConnectSecure.SignIn;
@@ -10,7 +9,7 @@ using ConnectSecureMcp.Modules.ConnectSecure.SignIn;
 namespace ConnectSecureMcp.Modules.ConnectSecure;
 
 /// <summary>
-/// ConnectSecure module registration — sign-in, API client, read cache, event inbox and API catalog.
+/// ConnectSecure module registration — sign-in, API client, read cache and API catalog.
 /// </summary>
 internal sealed class ConnectSecureModuleRegistrar : IModuleRegistrar {
     public int Priority => 3;
@@ -44,7 +43,6 @@ internal sealed class ConnectSecureModuleRegistrar : IModuleRegistrar {
                 : null,
             sp.GetRequiredService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(),
             sp.GetService<TimeProvider>()));
-        AddEventInbox(services, configuration);
         services.AddScoped(sp => new ConnectSecureClientFactory(
             sp.GetRequiredService<ConnectSecureSettings>(),
             sp.GetRequiredService<McpAuthenticationService>(),
@@ -76,16 +74,6 @@ internal sealed class ConnectSecureModuleRegistrar : IModuleRegistrar {
             sp.GetRequiredService<ApiPolicy>(),
             sp.GetRequiredService<IApiWriteConfirmer>(),
             sp.GetRequiredService<ILogger<ApiRawAccess>>()));
-    }
-
-    private static void AddEventInbox(IServiceCollection services, IConfiguration configuration) {
-        var options = EventInboxOptions.FromConfiguration(configuration);
-        services.AddSingleton(options);
-        services.AddSingleton<EventInboxMetrics>();
-        services.AddSingleton<IEventInbox>(sp =>
-            sp.GetService<StackExchange.Redis.IConnectionMultiplexer>() is { } redis
-                ? new RedisEventInbox(redis, options, sp.GetService<TimeProvider>() ?? TimeProvider.System)
-                : new MemoryEventInbox(options, sp.GetService<TimeProvider>() ?? TimeProvider.System));
     }
 
     private static void AddApiCatalog(IServiceCollection services) {

@@ -17,10 +17,9 @@ internal sealed class McpToolsets {
     internal const string Compliance = "compliance";
     internal const string Reports = "reports";
     internal const string Actions = "actions";
-    internal const string Events = "events";
 
     internal static readonly string[] Defaults = [Core, Api, Companies, Assets, Vulnerabilities, Compliance, Reports];
-    internal static readonly string[] OptIn = [Actions, Events];
+    internal static readonly string[] OptIn = [Actions];
     internal static readonly string[] All = [.. Defaults, .. OptIn];
 
     internal static readonly IReadOnlyDictionary<string, McpToolInfo> Tools = BuildTools();
@@ -42,21 +41,17 @@ internal sealed class McpToolsets {
 
     internal static bool IsWrite(string toolName) => Tools.TryGetValue(toolName, out var info) && info.Writes;
 
-    /// <summary>The default toolsets; <see cref="Events"/> joins automatically when the webhook is configured.
-    /// <see cref="Actions"/> (scans, patches, suppressions) is only ever on when MCP_TOOLSETS names it.</summary>
-    internal static string[] DefaultsFor(bool webhookReceiver) => webhookReceiver ? [.. Defaults, Events] : Defaults;
-
-    internal static McpToolsets FromConfiguration(IConfiguration configuration, bool webhookReceiver = false) {
+    internal static McpToolsets FromConfiguration(IConfiguration configuration) {
         ArgumentNullException.ThrowIfNull(configuration);
-        var toolsets = ParseToolsets(configuration[ToolsetsEnv], DefaultsFor(webhookReceiver));
+        var toolsets = ParseToolsets(configuration[ToolsetsEnv]);
         var enabled = ParseEnabledTools(configuration[EnabledToolsEnv], toolsets);
         return new McpToolsets(toolsets, enabled);
     }
 
-    private static HashSet<string> ParseToolsets(string? raw, string[] defaults) {
+    private static HashSet<string> ParseToolsets(string? raw) {
         var names = (raw ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (names.Length == 0) {
-            return [.. defaults];
+            return [.. Defaults];
         }
         var result = new HashSet<string>(StringComparer.Ordinal);
         foreach (var name in names.Select(n => n.ToLowerInvariant())) {
@@ -65,7 +60,7 @@ internal sealed class McpToolsets {
                     result.UnionWith(All);
                     break;
                 case "default":
-                    result.UnionWith(defaults);
+                    result.UnionWith(Defaults);
                     break;
                 default:
                     if (!All.Contains(name, StringComparer.Ordinal)) {
@@ -143,7 +138,6 @@ internal sealed class McpToolsets {
         Add(Reports, false, "list_jobs", "list_event_tickets", "list_reports", "list_report_jobs", "get_report_link");
         Add(Reports, true, "create_report");
         Add(Actions, true, "scan_agent", "external_scan", "patch_assets", "suppress_problem");
-        Add(Events, false, "events_list", "events_claim", "events_complete");
         return tools;
     }
 }

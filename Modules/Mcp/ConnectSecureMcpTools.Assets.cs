@@ -196,4 +196,16 @@ internal partial class ConnectSecureMcpTools {
                 Limit = limit,
                 Skip = skip
             }, "domains", AttackSurfaceFields, cancellationToken);
+
+    internal static async Task<bool> CanSeeAssetAsync(ConnectSecureClientFactory clientFactory, IHttpContextAccessor? httpContextAccessor,
+        string assetId, CancellationToken cancellationToken) {
+        if (await clientFactory.CreateClientAsync(GetContext(httpContextAccessor), cancellationToken).ConfigureAwait(false) is not { } client) {
+            return false;
+        }
+        var (rows, _) = await QueryAsync(client, new ListQuery("/r/asset/asset_view", ConnectSecureCacheTags.AssetsArea) {
+            Where = new SqlCondition().Equal("id", ParseAssetId(assetId)),
+            Limit = 1
+        }, cancellationToken).ConfigureAwait(false);
+        return rows.Any(r => Int(r, "id") is { } id && Text(id) == assetId);
+    }
 }

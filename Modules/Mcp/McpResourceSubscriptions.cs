@@ -100,9 +100,8 @@ internal sealed class McpResourceSubscriptionRegistry : IMcpResourceNotifier {
             } catch (ConnectSecure.Services.ToolInputException ex) {
                 throw new McpException(ex.Message);
             }
-            var visible = await ConnectSecureMcpTools.VisibleAssetsAsync(services.GetRequiredService<ConnectSecure.Services.ConnectSecureClientFactory>(),
-                services.GetService<IHttpContextAccessor>(), [assetId], cancellationToken).ConfigureAwait(false);
-            if (visible is null || !visible.Contains(assetId)) {
+            if (!await ConnectSecureMcpTools.CanSeeAssetAsync(services.GetRequiredService<ConnectSecure.Services.ConnectSecureClientFactory>(),
+                services.GetService<IHttpContextAccessor>(), assetId, cancellationToken).ConfigureAwait(false)) {
                 throw new McpException($"Resource '{uri}' is not available on this deployment.");
             }
         }

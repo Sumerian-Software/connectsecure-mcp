@@ -91,7 +91,7 @@ helm upgrade --install connectsecure-mcp helm/connectsecure-mcp \
   --set ingress.hosts[0].host=mcp.example.com
 ```
 
-See `helm/connectsecure-mcp/values.yaml`. With more than one replica, use the Redis token store (`CS_TOKEN_STORE_BACKEND=redis`), so that sign-ins, OAuth flow state and the event inbox are shared.
+See `helm/connectsecure-mcp/values.yaml`. With more than one replica, use the Redis token store (`CS_TOKEN_STORE_BACKEND=redis`), so that sign-ins and OAuth flow state are shared.
 
 ## Connecting MCP clients
 
@@ -99,7 +99,7 @@ Add `https://mcp.example.com/mcp` as a remote MCP server (in Claude: Settings > 
 
 ## Alert webhook
 
-`POST /webhooks/connectsecure` takes alerts, fills the event inbox (`cs_events_list`) and evicts the cached reads they affect.
+`POST /webhooks/connectsecure` takes alerts and evicts the cached reads they affect, so the next read is fresh. MCP clients subscribed to an asset are told when an alert names it. The server doesn't store the alerts.
 
 **ConnectSecure's API has no outbound webhook**, so something has to relay its alerts. Any automation that can see them and send an HTTP request works: an n8n or Power Automate flow that reads ConnectSecure's alert emails or polls its API, or your PSA's automation on the tickets ConnectSecure creates.
 
@@ -114,18 +114,15 @@ Add `https://mcp.example.com/mcp` as a remote MCP server (in Claude: Settings > 
 
    ```json
    {
-     "delivery_id": "a-unique-id-for-this-alert",
      "event": "alert.failure",
      "alert_id": 4821,
-     "asset_id": 5012,
-     "severity": "critical",
-     "alert_type": "vulnerability"
+     "asset_id": 5012
    }
    ```
 
-   Use `"event": "alert.resolved"` when an alert clears. `asset_id` is the asset's id in ConnectSecure (`cs_list_assets`); without it, MCP clients can't be pointed at the asset. `severity` and `alert_type` are free text. A repeated `delivery_id` is ignored. Send a JSON array to deliver up to 50 alerts at once.
+   Use `"event": "alert.resolved"` when an alert clears. `asset_id` is the asset's id in ConnectSecure (`cs_list_assets`); without it, cached reads are evicted for the whole tenant. Other fields are ignored. Send a JSON array to deliver up to 50 alerts at once.
 
-The inbox keeps ids, severity and alert type only, never a message. Basic authentication (`CS_WEBHOOK_USERNAME`, default `connectsecure-mcp`, with the secret as the password) works too.
+Basic authentication (`CS_WEBHOOK_USERNAME`, default `connectsecure-mcp`, with the secret as the password) works too.
 
 ## Headless callers (client_credentials)
 
@@ -163,7 +160,7 @@ The server reads each setting from an environment variable, and otherwise from t
   dotnet user-secrets list
   ```
 
-  `scripts/local-mcp.sh` and `scripts/local-channel.sh` pass the same user secrets to their containers, so they need no local .NET SDK beyond the one-time `dotnet user-secrets set` (or edit `secrets.json` by hand: `~/.microsoft/usersecrets/<id>/secrets.json`, `%APPDATA%\Microsoft\UserSecrets\<id>\secrets.json` on Windows, with `<id>` the `UserSecretsId` in `ConnectSecureMcp.csproj`). They need `jq` to read it.
+  `scripts/local-mcp.sh` passes the same user secrets to its container, so it needs no local .NET SDK beyond the one-time `dotnet user-secrets set` (or edit `secrets.json` by hand: `~/.microsoft/usersecrets/<id>/secrets.json`, `%APPDATA%\Microsoft\UserSecrets\<id>\secrets.json` on Windows, with `<id>` the `UserSecretsId` in `ConnectSecureMcp.csproj`). It needs `jq` to read it.
 - **Docker and Kubernetes:** use environment variables, and give secrets as files with the `_FILE` variants (Docker or Kubernetes secrets, a CSI driver).
 
 ## Configuration reference

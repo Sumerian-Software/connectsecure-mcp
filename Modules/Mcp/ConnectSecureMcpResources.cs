@@ -5,28 +5,24 @@ using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using ConnectSecureMcp.Modules.Common.Models;
 using ConnectSecureMcp.Modules.ConnectSecure.Caching;
-using ConnectSecureMcp.Modules.ConnectSecure.Events;
 using ConnectSecureMcp.Modules.ConnectSecure.Services;
 
 namespace ConnectSecureMcp.Modules.Mcp;
 
 /// <summary>
-/// MCP resources and resource templates for ConnectSecure companies, assets and the event inbox,
+/// MCP resources and resource templates for ConnectSecure companies and assets,
 /// gated by <see cref="McpToolsets"/>.
 /// </summary>
 [McpServerResourceType]
 internal sealed class ConnectSecureMcpResources {
-    internal const string EventsInboxUri = "cs://events/inbox";
     internal const string AssetTemplate = "cs://assets/{id}";
     internal const string CompanyTemplate = "cs://companies/{id}";
 
-    internal const string EventsInboxName = "events_inbox";
     internal const string AssetName = "asset";
     internal const string CompanyName = "company";
 
     internal static readonly IReadOnlyDictionary<string, string> ResourceToolsets =
         new Dictionary<string, string>(StringComparer.Ordinal) {
-            [EventsInboxName] = McpToolsets.Events,
             [AssetName] = McpToolsets.Assets,
             [CompanyName] = McpToolsets.Companies
         };
@@ -44,7 +40,6 @@ internal sealed class ConnectSecureMcpResources {
             return null;
         }
         return uri switch {
-            EventsInboxUri => McpToolsets.Events,
             _ when uri.StartsWith("cs://assets/", StringComparison.Ordinal) => McpToolsets.Assets,
             _ when uri.StartsWith("cs://companies/", StringComparison.Ordinal) => McpToolsets.Companies,
             _ => null
@@ -53,22 +48,6 @@ internal sealed class ConnectSecureMcpResources {
 
     internal static string AssetUri(string assetId) => $"cs://assets/{Uri.EscapeDataString(assetId)}";
     internal static string CompanyUri(long id) => $"cs://companies/{id.ToString(CultureInfo.InvariantCulture)}";
-
-    [McpServerResource(UriTemplate = EventsInboxUri, Name = EventsInboxName, Title = "ConnectSecure Alert Event Inbox", MimeType = "application/json")]
-    [Description("Open ConnectSecure alert webhook events (oldest first, ids and alert classification only).")]
-    public static async Task<ResourceContents> ReadEventsInbox(
-        IEventInbox inbox,
-        EventInboxOptions options,
-        ConnectSecureSettings config,
-        ConnectSecureClientFactory clientFactory,
-        IHttpContextAccessor? httpContextAccessor,
-        AppConfig appConfig,
-        CancellationToken cancellationToken) {
-        var json = await ConnectSecureMcpTools.CsEventsList(inbox, options, config, clientFactory, httpContextAccessor, appConfig,
-                limit: 50, cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
-        return Text(EventsInboxUri, "application/json", json);
-    }
 
     [McpServerResource(UriTemplate = AssetTemplate, Name = AssetName, Title = "ConnectSecure Asset", MimeType = "application/json")]
     [Description("Read a ConnectSecure asset (computer, server or network device) by id.")]

@@ -16,7 +16,6 @@ All tools are prefixed `cs_`. They run as the signed-in ConnectSecure user, so t
 | `compliance` | yes | `list_compliance_types`, `get_compliance_summary`, `list_compliance_assets` |
 | `reports` | yes | `list_jobs`, `list_event_tickets`, `list_reports`, `create_report`, `list_report_jobs`, `get_report_link` |
 | `actions` | opt-in | `scan_agent`, `external_scan`, `patch_assets`, `suppress_problem` |
-| `events` | when `CS_WEBHOOK_SECRET` is set | `events_list`, `events_claim`, `events_complete` |
 
 ### Actions
 
@@ -61,7 +60,6 @@ Writes that need confirmation return a dry run with a `confirmation_token` first
 | Prompt | Purpose |
 |---|---|
 | `triage_problems` | Rank open vulnerabilities by real risk (EPSS, severity, spread) and recommend an order of work |
-| `triage_inbox` | Work the alert event inbox: list, claim, inspect, complete |
 | `asset_health_check` | One asset: status, top vulnerabilities, software and open ports |
 | `company_health_check` | One company: worst assets, top problems, external exposure, remediation backlog |
 | `remediation_plan` | A company's fixes grouped and ordered by the problems they remove |
@@ -77,9 +75,8 @@ Writes that need confirmation return a dry run with a `confirmation_token` first
 |---|---|
 | `cs://assets/{id}` | assets |
 | `cs://companies/{id}` | companies |
-| `cs://events/inbox` | events |
 
-Resource subscriptions are notified when an alert webhook names the asset, and when the inbox changes.
+Resource subscriptions are notified when an alert webhook names the asset.
 
 ## Untrusted data
 
