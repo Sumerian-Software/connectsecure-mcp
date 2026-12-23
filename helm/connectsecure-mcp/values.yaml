@@ -166,19 +166,14 @@ connectsecure:
     memoryLimitMb: 256
     # TTL for reads a ConnectSecure webhook evicts, in redis mode with the webhook enabled. 0 turns it off.
     webhookTtlSeconds: 900
-  # Webhook that automation relays ConnectSecure alerts to (Basic or Bearer auth); fills the event inbox
-  # and evicts cached reads. Set secret here or name an existingSecret.
+  # Webhook that automation relays ConnectSecure alerts to (Basic or Bearer auth); evicts cached reads.
+  # Set secret here or name an existingSecret.
   webhook:
     secret: ""
     # Basic auth username. Empty = connectsecure-mcp.
     username: ""
     existingSecret: ""
     existingSecretKey: cs_webhook_secret
-  # Event inbox filled by the ConnectSecure webhook; see docs/SETUP.md "Alert webhook".
-  events:
-    retentionHours: 168
-    max: 10000
-    claimTimeoutMinutes: 30
   # Headless OAuth 2.1 client_credentials grant on /token for headless callers; see docs/SETUP.md.
   # Calls run as the ConnectSecure API key (tenant+client_id:client_secret).
   clientCredentials:

@@ -25,10 +25,6 @@ Release history is in [GitHub Releases](https://github.com/Sumerian-Software/con
 - A bundled OpenAPI catalog of all 359 documented ConnectSecure operations. `cs_api_search`, `cs_api_describe`, `cs_api_get` and `cs_api_invoke` reach anything the typed tools don't.
 - Every operation has a risk tier. Credentials, integrations, users and settings count as `admin`; patching, bulk changes and deletes are off by default. A read-only switch and allow/deny lists sit on top. See [docs/MCP-SURFACE.md](docs/MCP-SURFACE.md).
 
-### Alert automation
-- **Webhook → event inbox:** automation such as n8n or your PSA posts ConnectSecure alerts to the server. MCP clients and scheduled tasks work them as a queue (`cs_events_list` / `claim` / `complete`). ConnectSecure's API has no outbound webhook of its own, so something has to relay the alerts: see [docs/SETUP.md#alert-webhook](docs/SETUP.md#alert-webhook).
-- **Claude Code channel:** push new alert events into a running Claude Code session (`--channel`).
-
 ### Production deployment
 - One binary, three modes: desktop **stdio**, **Docker** (HTTP) and **Kubernetes** (Helm; non-root, read-only rootfs, NetworkPolicy).
 - OAuth 2.1 with PKCE for MCP clients, dynamic client registration guarded by redirect allowlists or initial access tokens, and encrypted token storage in a file or Redis.
@@ -69,7 +65,7 @@ Reads are cached per sign-in session, so one user never sees another user's cach
 
 **Eviction:**
 - **Writes:** typed and raw API writes evict what they change, for every session.
-- **Alert webhooks:** they evict vulnerability reads, and the reads of the asset they name.
+- **Alert webhook (optional):** alerts relayed by automation such as n8n or your PSA evict vulnerability reads, and the reads of the asset they name. See [docs/SETUP.md#alert-webhook](docs/SETUP.md#alert-webhook).
 - **Changes made in the ConnectSecure portal, and new scan results:** these show up when the TTL runs out.
 - **Manual:** `cs_clear_cache` clears the caller's session.
 
@@ -85,7 +81,7 @@ Reads are cached per sign-in session, so one user never sees another user's cach
 
 ## Metrics
 
-Set `MCP_METRICS_ENABLED=1` and `MCP_METRICS_TOKEN`, then scrape `/metrics` with `Authorization: Bearer <token>`. The metrics cover sessions, OAuth flows, cache hits and evictions, and event inbox counters.
+Set `MCP_METRICS_ENABLED=1` and `MCP_METRICS_TOKEN`, then scrape `/metrics` with `Authorization: Bearer <token>`. The metrics cover sessions, OAuth flows, and cache hits and evictions.
 
 ## License
 

@@ -85,12 +85,6 @@ spec:
           value: {{ .Values.connectsecure.cache.memoryLimitMb | int | quote }}
         - name: CS_CACHE_WEBHOOK_TTL_SECONDS
           value: {{ .Values.connectsecure.cache.webhookTtlSeconds | int | quote }}
-        - name: CS_EVENTS_RETENTION_HOURS
-          value: {{ .Values.connectsecure.events.retentionHours | int | quote }}
-        - name: CS_EVENTS_MAX
-          value: {{ .Values.connectsecure.events.max | int | quote }}
-        - name: CS_EVENTS_CLAIM_TIMEOUT_MINUTES
-          value: {{ .Values.connectsecure.events.claimTimeoutMinutes | int | quote }}
         - name: CS_DPKEY_DIR
           value: {{ .Values.connectsecure.dpKeyDir | quote }}
         {{- if .Values.connectsecure.dataProtection.unencrypted }}

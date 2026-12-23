@@ -6,13 +6,12 @@ using ConnectSecureMcp.Modules.Common.Models;
 using ConnectSecureMcp.Modules.Common.Security;
 using ConnectSecureMcp.Modules.Mcp;
 using ConnectSecureMcp.Modules.ConnectSecure.Caching;
-using ConnectSecureMcp.Modules.ConnectSecure.Events;
 
 namespace ConnectSecureMcp.Modules.ConnectSecure.Endpoints;
 
 /// <summary>
 /// Receives ConnectSecure alert webhooks (relayed by automation or a PSA, authenticated with Basic or Bearer),
-/// queues them in the event inbox and evicts the cached reads they affect.
+/// evicts the cached reads they affect and notifies MCP clients subscribed to the assets they name.
 /// </summary>
 internal static class ConnectSecureWebhookEndpoint {
     internal const string WebhookSecretEnv = "CS_WEBHOOK_SECRET";
@@ -40,7 +39,6 @@ internal static class ConnectSecureWebhookEndpoint {
 
     private static async Task<IResult> HandleAsync(
         HttpContext http, ConnectSecureReadCache cache, ConnectSecureSettings config, ILoggerFactory loggerFactory,
-        IEventInbox inbox, EventInboxMetrics metrics, McpToolsets toolsets,
         IMcpResourceNotifier resourceNotifier) {
         var logger = loggerFactory.CreateLogger(typeof(ConnectSecureWebhookEndpoint));
         if (!IsAuthorized(http.Request.Headers.Authorization.ToString())) {
@@ -60,58 +58,16 @@ internal static class ConnectSecureWebhookEndpoint {
         var tenant = ConnectSecureReadCache.TenantKey(config);
         if (ItemCount(body) > MaxItemsPerDelivery) {
             await cache.InvalidateAfterUntypedWriteAsync(tenant, sessionId: null, http.RequestAborted).ConfigureAwait(false);
-            logger.LogWarning("ConnectSecure webhook over {Max} items — evicted tenant-wide, inbox skipped | ip={Ip}",
+            logger.LogWarning("ConnectSecure webhook over {Max} items — evicted tenant-wide | ip={Ip}",
                 MaxItemsPerDelivery, LogValue.Clean(http.Connection.RemoteIpAddress?.ToString()));
             return Results.NoContent();
         }
         var (records, tenantWide) = await EvictAsync(cache, tenant, body, http.RequestAborted).ConfigureAwait(false);
         logger.LogInformation("ConnectSecure webhook | records={Records} tenantWide={TenantWide}",
             records.Count == 0 ? "none" : string.Join(",", records), tenantWide);
-        var deliveries = EventInboxDeliveries.Parse(body);
-        if (toolsets.EnabledToolsets.Contains(McpToolsets.Events)) {
-            await AppendToInboxAsync(inbox, metrics, logger, tenant, deliveries, http.RequestAborted).ConfigureAwait(false);
-        }
-        await NotifyResourcesAsync(resourceNotifier, deliveries, toolsets, http.RequestAborted).ConfigureAwait(false);
+        await resourceNotifier.NotifyUpdatedAsync(records.Select(r => r.AssetId).OfType<string>().Select(ConnectSecureMcpResources.AssetUri),
+            http.RequestAborted).ConfigureAwait(false);
         return Results.NoContent();
-    }
-
-    internal static Task<IReadOnlyDictionary<string, string>> AppendToInboxAsync(
-        IEventInbox inbox, EventInboxMetrics metrics, ILogger logger, string tenant, byte[] body, CancellationToken cancellationToken) =>
-        AppendToInboxAsync(inbox, metrics, logger, tenant, EventInboxDeliveries.Parse(body), cancellationToken);
-
-    private static async Task<IReadOnlyDictionary<string, string>> AppendToInboxAsync(
-        IEventInbox inbox, EventInboxMetrics metrics, ILogger logger, string tenant, List<InboxDelivery> deliveries,
-        CancellationToken cancellationToken) {
-        if (deliveries.Count == 0) {
-            return new Dictionary<string, string>(StringComparer.Ordinal);
-        }
-        try {
-            var result = await inbox.AppendAsync(tenant, deliveries, cancellationToken).ConfigureAwait(false);
-            metrics.Record(result);
-            logger.EventsAppended(result.Added, result.Deduped, result.Trimmed);
-            return result.EventIds;
-        } catch (Exception ex) when (ex is not OperationCanceledException) {
-            metrics.Failure();
-            logger.EventAppendFailed(ex.GetType().Name);
-            return new Dictionary<string, string>(StringComparer.Ordinal);
-        }
-    }
-
-    private static Task NotifyResourcesAsync(
-        IMcpResourceNotifier notifier, List<InboxDelivery> deliveries, McpToolsets toolsets, CancellationToken cancellationToken) {
-        if (deliveries.Count == 0) {
-            return Task.CompletedTask;
-        }
-        var uris = new List<string>();
-        if (toolsets.EnabledToolsets.Contains(McpToolsets.Events)) {
-            uris.Add(ConnectSecureMcpResources.EventsInboxUri);
-        }
-        foreach (var d in deliveries) {
-            if (d.AssetId is { } assetId) {
-                uris.Add(ConnectSecureMcpResources.AssetUri(assetId));
-            }
-        }
-        return uris.Count == 0 ? Task.CompletedTask : notifier.NotifyUpdatedAsync(uris, cancellationToken);
     }
 
     internal static async Task<(List<WebhookRecord> Records, bool TenantWide)> EvictAsync(

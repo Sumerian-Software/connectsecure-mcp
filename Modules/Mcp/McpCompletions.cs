@@ -1,6 +1,5 @@
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
-using ConnectSecureMcp.Modules.ConnectSecure.Events;
 
 namespace ConnectSecureMcp.Modules.Mcp;
 
@@ -53,7 +52,6 @@ internal static class McpCompletions {
         return reference switch {
             PromptReference { Name: var name } when toolsets is null || ConnectSecureMcpPrompts.IsAllowed(name, toolsets) =>
                 (name, arg) switch {
-                    (ConnectSecureMcpPrompts.TriageInboxName, "type") => EventInboxDeliveries.RecordTypes,
                     (ConnectSecureMcpPrompts.TriageProblemsName, "severity") => Severities,
                     (ConnectSecureMcpPrompts.PsaTicketNoteName, "audience") => ConnectSecureMcpPrompts.Audiences,
                     _ => []
