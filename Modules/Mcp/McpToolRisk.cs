@@ -32,7 +32,7 @@ internal static class McpToolRisk {
         Add(ApiRiskTier.ReadSensitive, McpToolTarget.ConnectSecure, "get_report_link");
         Add(ApiRiskTier.Write, McpToolTarget.ConnectSecure, "create_report", "sign_out");
         Add(ApiRiskTier.SideEffect, McpToolTarget.ConnectSecure, "scan_agent", "external_scan");
-        Add(ApiRiskTier.Destructive, McpToolTarget.ConnectSecure, "patch_assets", "suppress_problem", "api_invoke");
+        Add(ApiRiskTier.Destructive, McpToolTarget.ConnectSecure, "patch_assets", "suppress_problem", "close_suppression", "api_invoke");
         Add(ApiRiskTier.Write, McpToolTarget.Server, "clear_cache");
         return tools;
     }
