@@ -1,0 +1,57 @@
+# Example Helm overlay for Claude.ai organization connector deployments.
+#
+# Usage:
+#   helm upgrade --install connectsecure-mcp helm/connectsecure-mcp \
+#     -f helm/connectsecure-mcp/values.yaml \
+#     -f helm/connectsecure-mcp/values-claude-connector.example.yaml \
+#     --set connectsecure.url=https://pod101.myconnectsecure.com \
+#     --set connectsecure.tenant=your-company \
+#     --set connectsecure.authBaseUrl=https://mcp.example.com \
+#     --set connectsecure.publicBaseUrl=https://mcp.example.com \
+#     --set connectsecure.redis.connection='host:6379,password=...,ssl=true' \
+#     --set ingress.hosts[0].host=mcp.example.com
+
+replicaCount: 2
+
+connectsecure:
+  tokenStore:
+    backend: redis
+  redis:
+    connection: ""  # set via --set or existingSecret
+
+# Stateless Streamable HTTP — each POST /mcp is independent (no Mcp-Session-Id pod stickiness).
+# Auto-enabled when backend=redis; set explicitly for clarity.
+mcp:
+  httpStateless: "1"
+
+ingress:
+  enabled: true
+  className: nginx
+  cors:
+    enabled: true
+    allowOrigin: "https://claude.ai"
+  hosts:
+    - host: mcp.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: connectsecure-mcp-tls
+  #    hosts:
+  #      - mcp.example.com
+
+cors:
+  allowedOrigins: "https://claude.ai,https://www.claude.ai"
+
+# Open DCR for MCP clients (Claude backend registers via POST /register).
+dcrInitialAccessToken: ""
+dcrAllowOpen: true
+# Restrict DCR redirect URIs to known Claude callbacks (operators can override).
+dcrAllowedRedirectUris: "https://claude.ai/api/mcp/auth_callback,https://www.claude.ai/api/mcp/auth_callback"
+
+networkPolicy:
+  enabled: true
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1

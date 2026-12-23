@@ -1,0 +1,143 @@
+@font-face { font-family: "Fira Code"; src: url("FiraCode-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Fira Code"; src: url("FiraCode-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Fira Code"; src: url("FiraCode-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  margin: 0;
+  padding: var(--space-xl) 0;
+  box-sizing: border-box;
+}
+
+.frame {
+  width: min(26rem, 92vw);
+}
+
+.brand {
+  margin: 0 0 var(--space-md);
+  font-weight: 600;
+}
+
+.brand span {
+  color: var(--tertiary);
+}
+
+main {
+  padding: var(--space-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+main > :last-child {
+  margin-bottom: 0;
+}
+
+h1 {
+  margin: 0 0 var(--space-sm);
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+p {
+  margin: 0 0 var(--space-lg);
+}
+
+code {
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.error {
+  color: var(--error);
+}
+
+.success {
+  color: var(--success);
+}
+
+.warning {
+  color: var(--warning);
+}
+
+form {
+  margin: 0 0 var(--space-lg);
+}
+
+label {
+  display: block;
+  margin: 0 0 var(--space-xs);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 var(--space-md);
+  padding: var(--space-sm);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  font: inherit;
+  font-variant-ligatures: none;
+}
+
+a {
+  color: var(--primary);
+}
+
+.button {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 16px;
+  background: var(--primary);
+  color: var(--on-primary);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 1.75;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.secondary {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--field);
+}
+
+.steps {
+  margin: 0 0 var(--space-lg);
+  padding-left: var(--space-xl);
+}
+
+.steps li {
+  margin-bottom: var(--space-lg);
+}
+
+.steps p {
+  margin-bottom: var(--space-sm);
+}

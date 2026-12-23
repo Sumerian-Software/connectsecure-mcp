@@ -1,0 +1,31 @@
+#pragma warning disable IDE0005
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using ModelContextProtocol.AspNetCore;
+#pragma warning restore IDE0005
+using ConnectSecureMcp.Modules.ConnectSecure.Events;
+using ConnectSecureMcp.Modules.Triggers;
+
+namespace ConnectSecureMcp.Modules.Mcp;
+
+/// <summary>
+/// MCP module registration - Model Context Protocol server and tools
+/// </summary>
+internal sealed class McpModuleRegistrar : IModuleRegistrar {
+    public int Priority => 4;
+
+    public void Register(IServiceCollection services, IConfiguration configuration) {
+        services.AddSingleton(McpToolsets.FromConfiguration(
+            configuration, EventInboxOptions.ReceiverConfigured, TriggerOptions.IsConfigured));
+        services.AddSingleton(McpToolLimits.FromConfiguration(configuration));
+        services.AddSingleton<IUserConfirmation, ElicitationUserConfirmation>();
+        services.AddSingleton<McpResourceSubscriptionRegistry>();
+        services.AddSingleton<IMcpResourceNotifier>(sp => sp.GetRequiredService<McpResourceSubscriptionRegistry>());
+        var backend = configuration["CS_TOKEN_STORE_BACKEND"] ?? "file";
+        var stateless = McpHttpTransportConfiguration.ResolveStateless();
+        if (!stateless &&
+            string.Equals(backend, "redis", StringComparison.OrdinalIgnoreCase)) {
+            services.AddSingleton<ISessionMigrationHandler, RedisMcpSessionMigrationHandler>();
+        }
+    }
+}

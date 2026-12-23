@@ -1,0 +1,307 @@
+{{- $secretFiles := include "connectsecure-mcp.secretFiles" . | fromYamlArray }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "connectsecure-mcp.fullname" . }}
+  labels:
+    {{- include "connectsecure-mcp.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  {{- if eq .Values.connectsecure.tokenStore.backend "file" }}
+  # A file token store sits on a ReadWriteOnce volume: two pods can't share it mid-rollout.
+  strategy:
+    type: Recreate
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "connectsecure-mcp.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "connectsecure-mcp.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "connectsecure-mcp.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken | default false }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+      - name: {{ .Chart.Name }}
+        securityContext:
+          {{- toYaml .Values.securityContext | nindent 12 }}
+        image: {{ include "connectsecure-mcp.image" . | quote }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        ports:
+        - name: http
+          containerPort: {{ .Values.ports.http }}
+          protocol: TCP
+        env:
+        - name: CS_URL
+          value: {{ required "connectsecure.url is required" .Values.connectsecure.url | quote }}
+        - name: CS_TENANT
+          value: {{ required "connectsecure.tenant is required" .Values.connectsecure.tenant | quote }}
+        {{- with .Values.connectsecure.authUrl }}
+        - name: CS_AUTH_URL
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .Values.connectsecure.timezone }}
+        - name: CS_TIMEZONE
+          value: {{ . | quote }}
+        {{- end }}
+        - name: AUTH_BASE_URL
+          value: {{ .Values.connectsecure.authBaseUrl | quote }}
+        {{- with .Values.connectsecure.publicBaseUrl }}
+        - name: CS_PUBLIC_URL
+          value: {{ . | quote }}
+        {{- end }}
+        - name: HTTP_PORT
+          value: {{ .Values.ports.http | quote }}
+        - name: CS_TOKEN_STORE_BACKEND
+          value: {{ .Values.connectsecure.tokenStore.backend | quote }}
+        - name: CS_TOKEN_STORE
+          value: {{ .Values.connectsecure.tokenStore.path | quote }}
+        - name: CS_CACHE
+          value: {{ .Values.connectsecure.cache.mode | quote }}
+        - name: CS_CACHE_TIERS
+          value: {{ .Values.connectsecure.cache.tiers | quote }}
+        - name: CS_CACHE_REFERENCE_TTL_SECONDS
+          value: {{ .Values.connectsecure.cache.ttlSeconds.reference | int | quote }}
+        - name: CS_CACHE_ENTITY_TTL_SECONDS
+          value: {{ .Values.connectsecure.cache.ttlSeconds.entity | int | quote }}
+        - name: CS_CACHE_LIST_TTL_SECONDS
+          value: {{ .Values.connectsecure.cache.ttlSeconds.list | int | quote }}
+        - name: CS_CACHE_SQL_TTL_SECONDS
+          value: {{ .Values.connectsecure.cache.ttlSeconds.sql | int | quote }}
+        - name: CS_CACHE_MAX_ENTRY_BYTES
+          value: {{ .Values.connectsecure.cache.maxEntryBytes | int | quote }}
+        - name: CS_CACHE_MEMORY_LIMIT_MB
+          value: {{ .Values.connectsecure.cache.memoryLimitMb | int | quote }}
+        - name: CS_CACHE_WEBHOOK_TTL_SECONDS
+          value: {{ .Values.connectsecure.cache.webhookTtlSeconds | int | quote }}
+        - name: CS_EVENTS_RETENTION_HOURS
+          value: {{ .Values.connectsecure.events.retentionHours | int | quote }}
+        - name: CS_EVENTS_MAX
+          value: {{ .Values.connectsecure.events.max | int | quote }}
+        - name: CS_EVENTS_CLAIM_TIMEOUT_MINUTES
+          value: {{ .Values.connectsecure.events.claimTimeoutMinutes | int | quote }}
+        - name: CS_DPKEY_DIR
+          value: {{ .Values.connectsecure.dpKeyDir | quote }}
+        {{- if .Values.connectsecure.dataProtection.unencrypted }}
+        - name: CS_DPKEY_UNENCRYPTED
+          value: "1"
+        {{- end }}
+        {{- if .Values.connectsecure.logUpstreamErrors }}
+        - name: CS_LOG_UPSTREAM_ERRORS
+          value: "1"
+        {{- end }}
+        - name: LOG_FORMAT
+          value: {{ .Values.logFormat | quote }}
+        - name: MCP_READY_VERBOSE
+          value: {{ .Values.readyVerbose | ternary "1" "0" | quote }}
+        {{- with .Values.trustedProxyCidrs }}
+        - name: TRUSTED_PROXY_CIDRS
+          value: {{ . | quote }}
+        {{- end }}
+        {{- if .Values.cors.allowedOrigins }}
+        - name: MCP_CORS_ALLOWED_ORIGINS
+          value: {{ .Values.cors.allowedOrigins | quote }}
+        {{- end }}
+        {{- range $secretFiles }}
+        {{- if .direct }}
+        - name: {{ .env }}
+        {{- else }}
+        - name: {{ printf "%s_FILE" .env }}
+        {{- end }}
+          value: {{ printf "/app/secrets/%s" .file | quote }}
+        {{- end }}
+        {{- with .Values.connectsecure.webhook.username }}
+        - name: CS_WEBHOOK_USERNAME
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .Values.connectsecure.triggers }}
+        {{- if .enabled }}
+        - name: CS_TRIGGERS_FILE
+          value: /app/triggers/triggers.json
+        - name: CS_TRIGGERS_TIMEOUT_SECONDS
+          value: {{ .timeoutSeconds | int | quote }}
+        - name: CS_TRIGGERS_MAX_RETRIES
+          value: {{ .maxRetries | int | quote }}
+        {{- end }}
+        {{- end }}
+        {{- with .Values.connectsecure.clientCredentials }}
+        {{- if .enabled }}
+        - name: MCP_CLIENT_CREDENTIALS_ENABLED
+          value: "true"
+        - name: MCP_SERVICE_CLIENT_ID
+          value: {{ required "connectsecure.clientCredentials.serviceClientId is required" .serviceClientId | quote }}
+        {{- end }}
+        {{- end }}
+        {{- if .Values.metrics.enabled }}
+        - name: MCP_METRICS_ENABLED
+          value: "1"
+        {{- if or .Values.metrics.existingSecret .Values.metrics.token }}
+        - name: MCP_METRICS_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ default (printf "%s-secret" (include "connectsecure-mcp.fullname" .)) .Values.metrics.existingSecret | quote }}
+              key: {{ ternary .Values.metrics.existingSecretKey "mcp_metrics_token" (ne .Values.metrics.existingSecret "") | quote }}
+        {{- end }}
+        {{- end }}
+        {{- if .Values.dcrAllowedRedirectUris }}
+        - name: MCP_DCR_ALLOWED_REDIRECT_URIS
+          value: {{ .Values.dcrAllowedRedirectUris | quote }}
+        {{- end }}
+        {{- if .Values.dcrAllowOpen }}
+        - name: MCP_ALLOW_OPEN_DCR
+          value: "1"
+        {{- end }}
+        {{- if .Values.dcrAllowAnyRedirect }}
+        - name: MCP_DCR_ALLOW_ANY_REDIRECT
+          value: "1"
+        {{- end }}
+        {{- with .Values.mcp }}
+        {{- if ne (toString .httpStateless) "" }}
+        - name: MCP_HTTP_STATELESS
+          value: {{ .httpStateless | quote }}
+        {{- end }}
+        {{- with .toolTimeoutSeconds }}
+        - name: MCP_TOOL_TIMEOUT_SECONDS
+          value: {{ . | toString | quote }}
+        {{- end }}
+        {{- with .httpIdleTimeoutMinutes }}
+        - name: MCP_HTTP_IDLE_TIMEOUT_MINUTES
+          value: {{ . | toString | quote }}
+        {{- end }}
+        {{- with .accessTokenTtlSeconds }}
+        - name: MCP_ACCESS_TOKEN_TTL_SECONDS
+          value: {{ . | toString | quote }}
+        {{- end }}
+        {{- with .sessionMaxAgeDays }}
+        - name: MCP_SESSION_MAX_AGE_DAYS
+          value: {{ . | toString | quote }}
+        {{- end }}
+        {{- end }}
+        {{- with .Values.connectsecure.toolsets }}
+        - name: MCP_TOOLSETS
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .Values.connectsecure.enabledTools }}
+        - name: MCP_ENABLED_TOOLS
+          value: {{ . | quote }}
+        {{- end }}
+        {{- if ne (toString .Values.connectsecure.readOnly) "" }}
+        - name: CS_READ_ONLY
+          value: {{ .Values.connectsecure.readOnly | toString | quote }}
+        {{- end }}
+        {{- if ne (toString .Values.connectsecure.requireHumanConfirmation) "" }}
+        - name: CS_REQUIRE_HUMAN_CONFIRMATION
+          value: {{ .Values.connectsecure.requireHumanConfirmation | toString | quote }}
+        {{- end }}
+        {{- with .Values.connectsecure.api }}
+        {{- with .catalog }}
+        - name: CS_API_CATALOG
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .maxTier }}
+        - name: CS_API_MAX_TIER
+          value: {{ . | quote }}
+        {{- end }}
+        {{- if ne (toString .allowAdmin) "" }}
+        - name: CS_API_ALLOW_ADMIN
+          value: {{ .allowAdmin | toString | quote }}
+        {{- end }}
+        {{- if ne (toString .allowDelete) "" }}
+        - name: CS_API_ALLOW_DELETE
+          value: {{ .allowDelete | toString | quote }}
+        {{- end }}
+        {{- if ne (toString .allowSensitiveReads) "" }}
+        - name: CS_API_ALLOW_SENSITIVE_READS
+          value: {{ .allowSensitiveReads | toString | quote }}
+        {{- end }}
+        {{- with .allow }}
+        - name: CS_API_ALLOW
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .deny }}
+        - name: CS_API_DENY
+          value: {{ . | quote }}
+        {{- end }}
+        {{- end }}
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- with .Values.extraEnvFrom }}
+        envFrom:
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        volumeMounts:
+        - name: token-storage
+          mountPath: /app/data
+        - name: tmp
+          mountPath: /tmp
+        {{- if $secretFiles }}
+        - name: secrets
+          mountPath: /app/secrets
+          readOnly: true
+        {{- end }}
+        {{- if .Values.connectsecure.triggers.enabled }}
+        - name: triggers-config
+          mountPath: /app/triggers
+          readOnly: true
+        {{- end }}
+        livenessProbe:
+          {{- toYaml .Values.livenessProbe | nindent 12 }}
+        readinessProbe:
+          {{- toYaml .Values.readinessProbe | nindent 12 }}
+        resources:
+          {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+      - name: token-storage
+        {{- if .Values.persistence.enabled }}
+        persistentVolumeClaim:
+          claimName: {{ include "connectsecure-mcp.fullname" . }}-pvc
+        {{- else }}
+        emptyDir: {}
+        {{- end }}
+      - name: tmp
+        emptyDir: {}
+      {{- if $secretFiles }}
+      - name: secrets
+        projected:
+          defaultMode: 0440
+          sources:
+          {{- $bySecret := dict }}
+          {{- range $secretFiles }}
+          {{- $_ := set $bySecret .secret (append (get $bySecret .secret | default list) (dict "key" .key "path" .file)) }}
+          {{- end }}
+          {{- range $name, $items := $bySecret }}
+          - secret:
+              name: {{ $name | quote }}
+              items:
+              {{- toYaml $items | nindent 14 }}
+          {{- end }}
+      {{- end }}
+      {{- if .Values.connectsecure.triggers.enabled }}
+      - name: triggers-config
+        configMap:
+          name: {{ default (printf "%s-triggers" (include "connectsecure-mcp.fullname" .)) .Values.connectsecure.triggers.existingConfigMap | quote }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

@@ -1,0 +1,12 @@
+namespace ConnectSecureMcp.Modules.Common;
+
+/// <summary>
+/// Common module registration — placeholder for future shared services.
+/// </summary>
+internal sealed class CommonModuleRegistrar : IModuleRegistrar {
+    public int Priority => 1;
+
+    public void Register(IServiceCollection services, IConfiguration configuration) {
+        // No shared services today; left as the entry point for cross-module infrastructure.
+    }
+}

@@ -1,0 +1,24 @@
+<ServerPage Title="Sign-in status" AssetsPath="@AssetsPath">
+    @if (Authenticated) {
+        <p class="success">Signed in. Return to your MCP client and retry your request.</p>
+    } else {
+        <p class="warning">Not signed in yet.</p>
+        <p><a class="button" href="@LoginUrl">Sign in</a></p>
+    }
+    <p class="hint">ConnectSecure API: <code>@ApiUrl</code></p>
+    <p class="hint">Sign-in link: <code>@LoginUrl</code></p>
+</ServerPage>
+
+@code {
+    [Parameter]
+    public bool Authenticated { get; set; }
+
+    [Parameter, EditorRequired]
+    public string LoginUrl { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string ApiUrl { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string AssetsPath { get; set; } = "";
+}

@@ -1,0 +1,38 @@
+services:
+  connectsecure-mcp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: connectsecure-mcp:local
+    container_name: connectsecure-mcp
+    restart: unless-stopped
+    user: "1001:1001"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      CS_URL: ${CS_URL:?set CS_URL to your pod, e.g. https://pod101.myconnectsecure.com}
+      CS_TENANT: ${CS_TENANT:?set CS_TENANT to the company name you type on the ConnectSecure sign-in page}
+      CS_TOKEN_STORE: /app/data/tokens.json
+      CS_DPKEY_DIR: /app/data/dp-keys
+      # Encrypts the key ring in ./data; startup fails without it (openssl rand -hex 32). Keep it out of ./data.
+      CS_DPKEY_SECRET: ${CS_DPKEY_SECRET:?set CS_DPKEY_SECRET to a random value of at least 32 characters}
+      HTTP_PORT: "3000"
+      AUTH_BASE_URL: ${AUTH_BASE_URL:-http://localhost:3000}
+      CS_PUBLIC_URL: ${CS_PUBLIC_URL:-}
+      # Startup fails unless /register is gated by the token or restricted by the allowlist.
+      MCP_DCR_INITIAL_ACCESS_TOKEN: ${MCP_DCR_INITIAL_ACCESS_TOKEN:-}
+      MCP_ALLOW_OPEN_DCR: ${MCP_ALLOW_OPEN_DCR:-0}
+      MCP_DCR_ALLOWED_REDIRECT_URIS: ${MCP_DCR_ALLOWED_REDIRECT_URIS:-}
+      MCP_DCR_ALLOW_ANY_REDIRECT: ${MCP_DCR_ALLOW_ANY_REDIRECT:-0}
+      # Set to "1" only for trusted in-cluster scrape targets.
+      MCP_READY_VERBOSE: ${MCP_READY_VERBOSE:-0}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+    volumes:
+      - ./data:/app/data

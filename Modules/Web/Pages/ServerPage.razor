@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="@(AssetsPath)/tokens.css?v=@Version">
+    <link rel="stylesheet" href="@(AssetsPath)/pages.css?v=@Version">
+    <title>@Title · ConnectSecure MCP</title>
+</head>
+<body>
+    <div class="frame">
+        <p class="brand"><span>&gt;_</span> connectsecure mcp</p>
+        <main>
+            <h1>@Title</h1>
+            @ChildContent
+        </main>
+    </div>
+</body>
+</html>
+
+@code {
+    private static readonly string Version = typeof(ServerPage).Module.ModuleVersionId.ToString("N");
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    /// <summary>Path the stylesheets and fonts are served under.</summary>
+    [Parameter, EditorRequired]
+    public string AssetsPath { get; set; } = "";
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}
