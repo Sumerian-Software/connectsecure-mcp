@@ -117,8 +117,6 @@ data/
 !packages.lock.json
 !schema/connectsecure-openapi.json
 !Modules/ConnectSecure/Catalog/api-overlay.json
-!docs/*.example.json
-!docs/triggers.example.json
 
 # Secrets (never commit these)
 *.key

@@ -125,16 +125,6 @@ spec:
         - name: CS_WEBHOOK_USERNAME
           value: {{ . | quote }}
         {{- end }}
-        {{- with .Values.connectsecure.triggers }}
-        {{- if .enabled }}
-        - name: CS_TRIGGERS_FILE
-          value: /app/triggers/triggers.json
-        - name: CS_TRIGGERS_TIMEOUT_SECONDS
-          value: {{ .timeoutSeconds | int | quote }}
-        - name: CS_TRIGGERS_MAX_RETRIES
-          value: {{ .maxRetries | int | quote }}
-        {{- end }}
-        {{- end }}
         {{- with .Values.connectsecure.clientCredentials }}
         {{- if .enabled }}
         - name: MCP_CLIENT_CREDENTIALS_ENABLED
@@ -251,11 +241,6 @@ spec:
           mountPath: /app/secrets
           readOnly: true
         {{- end }}
-        {{- if .Values.connectsecure.triggers.enabled }}
-        - name: triggers-config
-          mountPath: /app/triggers
-          readOnly: true
-        {{- end }}
         livenessProbe:
           {{- toYaml .Values.livenessProbe | nindent 12 }}
         readinessProbe:
@@ -287,11 +272,6 @@ spec:
               items:
               {{- toYaml $items | nindent 14 }}
           {{- end }}
-      {{- end }}
-      {{- if .Values.connectsecure.triggers.enabled }}
-      - name: triggers-config
-        configMap:
-          name: {{ default (printf "%s-triggers" (include "connectsecure-mcp.fullname" .)) .Values.connectsecure.triggers.existingConfigMap | quote }}
       {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:

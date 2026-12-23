@@ -4,37 +4,29 @@ using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using ConnectSecureMcp.Modules.Common.Models;
-using ConnectSecureMcp.Modules.Proposals;
 using ConnectSecureMcp.Modules.ConnectSecure.Caching;
 using ConnectSecureMcp.Modules.ConnectSecure.Events;
 using ConnectSecureMcp.Modules.ConnectSecure.Services;
-using ConnectSecureMcp.Modules.Triggers;
 
 namespace ConnectSecureMcp.Modules.Mcp;
 
 /// <summary>
-/// MCP resources and resource templates for ConnectSecure companies, assets, the event inbox and
-/// trigger routes, gated by <see cref="McpToolsets"/>.
+/// MCP resources and resource templates for ConnectSecure companies, assets and the event inbox,
+/// gated by <see cref="McpToolsets"/>.
 /// </summary>
 [McpServerResourceType]
 internal sealed class ConnectSecureMcpResources {
     internal const string EventsInboxUri = "cs://events/inbox";
-    internal const string TriggersRoutesUri = "cs://triggers/routes";
-    internal const string ProposalsUri = "cs://proposals";
     internal const string AssetTemplate = "cs://assets/{id}";
     internal const string CompanyTemplate = "cs://companies/{id}";
 
     internal const string EventsInboxName = "events_inbox";
-    internal const string TriggersRoutesName = "triggers_routes";
-    internal const string ProposalsName = "proposals";
     internal const string AssetName = "asset";
     internal const string CompanyName = "company";
 
     internal static readonly IReadOnlyDictionary<string, string> ResourceToolsets =
         new Dictionary<string, string>(StringComparer.Ordinal) {
             [EventsInboxName] = McpToolsets.Events,
-            [TriggersRoutesName] = McpToolsets.Triggers,
-            [ProposalsName] = McpToolsets.Proposals,
             [AssetName] = McpToolsets.Assets,
             [CompanyName] = McpToolsets.Companies
         };
@@ -53,8 +45,6 @@ internal sealed class ConnectSecureMcpResources {
         }
         return uri switch {
             EventsInboxUri => McpToolsets.Events,
-            TriggersRoutesUri => McpToolsets.Triggers,
-            ProposalsUri => McpToolsets.Proposals,
             _ when uri.StartsWith("cs://assets/", StringComparison.Ordinal) => McpToolsets.Assets,
             _ when uri.StartsWith("cs://companies/", StringComparison.Ordinal) => McpToolsets.Companies,
             _ => null
@@ -78,27 +68,6 @@ internal sealed class ConnectSecureMcpResources {
                 limit: 50, cancellationToken: cancellationToken)
             .ConfigureAwait(false);
         return Text(EventsInboxUri, "application/json", json);
-    }
-
-    [McpServerResource(UriTemplate = TriggersRoutesUri, Name = TriggersRoutesName, Title = "Outbound Event & Cron Triggers", MimeType = "application/json")]
-    [Description("Configured outbound event and cron triggers from CS_TRIGGERS_FILE (secrets redacted).")]
-    public static ResourceContents ReadTriggersRoutes(TriggerOptions options) {
-        var json = ConnectSecureMcpTools.CsTriggersList(options);
-        return Text(TriggersRoutesUri, "application/json", json);
-    }
-
-    [McpServerResource(UriTemplate = ProposalsUri, Name = ProposalsName, Title = "ConnectSecure Proposals", MimeType = "application/json")]
-    [Description("Pending proposals waiting for a person to approve or reject them, newest first.")]
-    public static async Task<ResourceContents> ReadProposals(
-        IProposalStore store,
-        ConnectSecureSettings config,
-        ConnectSecureClientFactory clientFactory,
-        IHttpContextAccessor? httpContextAccessor,
-        AppConfig appConfig,
-        CancellationToken cancellationToken) {
-        var json = await ConnectSecureMcpTools.CsProposalList(store, config, clientFactory, httpContextAccessor, appConfig, limit: 50,
-            cancellationToken: cancellationToken).ConfigureAwait(false);
-        return Text(ProposalsUri, "application/json", json);
     }
 
     [McpServerResource(UriTemplate = AssetTemplate, Name = AssetName, Title = "ConnectSecure Asset", MimeType = "application/json")]

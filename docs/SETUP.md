@@ -99,7 +99,7 @@ Add `https://mcp.example.com/mcp` as a remote MCP server (in Claude: Settings > 
 
 ## Alert webhook
 
-`POST /webhooks/connectsecure` takes alerts, fills the event inbox (`cs_events_list`), fires [triggers](triggers.example.json), and evicts the cached reads they affect.
+`POST /webhooks/connectsecure` takes alerts, fills the event inbox (`cs_events_list`) and evicts the cached reads they affect.
 
 **ConnectSecure's API has no outbound webhook**, so something has to relay its alerts. Any automation that can see them and send an HTTP request works: an n8n or Power Automate flow that reads ConnectSecure's alert emails or polls its API, or your PSA's automation on the tickets ConnectSecure creates.
 
@@ -123,13 +123,13 @@ Add `https://mcp.example.com/mcp` as a remote MCP server (in Claude: Settings > 
    }
    ```
 
-   Use `"event": "alert.resolved"` when an alert clears. `asset_id` is the asset's id in ConnectSecure (`cs_list_assets`); without it, MCP clients can't be pointed at the asset. `severity` and `alert_type` are free text that your trigger and worker rules match on. A repeated `delivery_id` is ignored. Send a JSON array to deliver up to 50 alerts at once.
+   Use `"event": "alert.resolved"` when an alert clears. `asset_id` is the asset's id in ConnectSecure (`cs_list_assets`); without it, MCP clients can't be pointed at the asset. `severity` and `alert_type` are free text. A repeated `delivery_id` is ignored. Send a JSON array to deliver up to 50 alerts at once.
 
 The inbox keeps ids, severity and alert type only, never a message. Basic authentication (`CS_WEBHOOK_USERNAME`, default `connectsecure-mcp`, with the secret as the password) works too.
 
 ## Headless callers (client_credentials)
 
-External skill runners can get an MCP token without a browser:
+Scheduled jobs and other callers without a browser can get an MCP token with the OAuth 2.1 `client_credentials` grant:
 
 ```env
 MCP_CLIENT_CREDENTIALS_ENABLED=true
@@ -138,7 +138,18 @@ MCP_SERVICE_CLIENT_SECRET_FILE=/run/secrets/mcp/service_client_secret
 CS_SERVICE_API_KEY_FILE=/run/secrets/cs/service_api_key
 ```
 
-Calls made with those tokens act as the ConnectSecure user the API key was created for. The server exchanges the key for a short-lived token at ConnectSecure's documented `/w/authorize` endpoint. [INTEROP-SPEC.md](INTEROP-SPEC.md) covers the token request, trigger deliveries and signature verification for runner authors.
+Calls made with those tokens act as the ConnectSecure user the API key was created for. The server exchanges the key for a short-lived token at ConnectSecure's documented `/w/authorize` endpoint. Give that user a role with only what the caller needs.
+
+Request a token with HTTP Basic or form fields, not both:
+
+```bash
+curl -s https://mcp.example.com/token \
+  -u "skill-runner:$MCP_SERVICE_CLIENT_SECRET" \
+  -d grant_type=client_credentials \
+  -d resource=https://mcp.example.com/mcp
+```
+
+Send the `access_token` as `Authorization: Bearer mcp_…`. There's no refresh token: request a new one when it expires (`MCP_ACCESS_TOKEN_TTL_SECONDS`).
 
 ## Configuration
 
@@ -183,8 +194,6 @@ The server reads each setting from an environment variable, and otherwise from t
 | `CS_CACHE_MAX_ENTRY_BYTES`, `CS_CACHE_MEMORY_LIMIT_MB` | `4194304`, `256` | Largest cacheable response, and the in-memory cache's total size. A larger read is fetched every time and logged as a warning |
 | `CS_WEBHOOK_SECRET` | | Turns on `/webhooks/connectsecure`; at least 32 characters |
 | `MCP_ALLOW_HTTP_URLS` | | HTTP mode refuses `http://` for `CS_URL`, `AUTH_BASE_URL`, `CS_PUBLIC_URL` and the ConnectSecure URLs unless they're localhost; `1` skips that (local testing only) |
-| `CS_TRIGGERS_FILE` | | Outbound trigger routes |
-| `CS_PROPOSAL_TTL_HOURS`, `CS_PROPOSAL_MAX_PENDING` | `24`, `200` | How long a proposal waits for approval (1-168 hours), and how many can be pending at once; see [MCP-SURFACE.md#proposals](MCP-SURFACE.md#proposals) |
 | `MCP_DCR_ALLOWED_REDIRECT_URIS`, `MCP_DCR_INITIAL_ACCESS_TOKEN` | | Client registration guards (HTTP mode needs one) |
 | `MCP_CORS_ALLOWED_ORIGINS` | | Browser origins allowed to call the server |
 | `TRUSTED_PROXY_CIDRS` | loopback | Reverse proxies whose `X-Forwarded-For`/`-Proto` are trusted. Set it to your proxy's address range, or every client shares the proxy's rate limits; anything in the range can claim any client IP |

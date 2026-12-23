@@ -17,8 +17,6 @@ All tools are prefixed `cs_`. They run as the signed-in ConnectSecure user, so t
 | `reports` | yes | `list_jobs`, `list_event_tickets`, `list_reports`, `create_report`, `list_report_jobs`, `get_report_link` |
 | `actions` | opt-in | `scan_agent`, `external_scan`, `patch_assets`, `suppress_problem` |
 | `events` | when `CS_WEBHOOK_SECRET` is set | `events_list`, `events_claim`, `events_complete` |
-| `triggers` | when `CS_TRIGGERS_FILE` is set | `triggers_list`, `trigger_fire` |
-| `proposals` | opt-in | `proposal_create`, `proposal_list`, `proposal_approve`, `proposal_reject` |
 
 ### Actions
 
@@ -35,17 +33,6 @@ Each one:
 - Otherwise returns a preview naming the asset or agent (with its hostname; patches of several assets list their ids) and exactly what would run, with a `confirmation_token`. It runs only when the same call is repeated with `confirm=true` and that token, which works once, for that exact action and session, within 5 minutes. `confirm=true` on a first call only previews.
 - The token proves a preview was returned, not that a person saw it: without elicitation, `confirm` is still the model's word. Set `CS_REQUIRE_HUMAN_CONFIRMATION=true` to refuse actions unless the user confirms through elicitation, or put an approval step in front of the server.
 - Is refused when `CS_READ_ONLY=true` or when `CS_API_DENY` matches its endpoint, for example `CS_API_DENY=POST /w/company/patch_now`.
-
-### Proposals
-
-The opt-in `proposals` toolset lets anyone, a model or a headless runner included, propose a typed write for a person to approve later: an action tool (`scan_agent`, `external_scan`, `patch_assets`, `suppress_problem`) or `create_report`.
-
-- **Propose:** `cs_proposal_create` takes the tool, its arguments (without `confirm`) and a reason. The arguments are validated as the tool would, any asset it names must be one the proposer can see, and nothing runs. It returns a code like `TP-7K3QX2`, a summary naming the asset's hostname, and a `content_hash`.
-- **Approve:** `cs_proposal_approve` with the id or code and the `content_hash`. The MCP client asks the person to confirm in its own prompt, showing what will run and the proposer's reason. Without that prompt nothing runs, and a `client_credentials` session can never approve. The proposal runs once, atomically even across replicas, as the approver: their ConnectSecure role applies. The approver doesn't need the `actions` toolset, but `CS_READ_ONLY` and `CS_API_DENY` are checked again at approval. The proposal records who proposed it, who approved it and the outcome.
-- **Reject or expire:** `cs_proposal_reject` stops a proposal for good. Pending proposals expire after `CS_PROPOSAL_TTL_HOURS` (default 24). At most `CS_PROPOSAL_MAX_PENDING` (default 200) can be pending at once, and decided proposals are kept for 7 days.
-- **Who sees what:** proposals for assets a user can't see in ConnectSecure are hidden from them. A proposal's reason was written by its proposer and is flagged as untrusted.
-
-Proposals are kept in memory, or in Redis when the Redis token store is configured, so they're shared across replicas. The `review_proposals` prompt walks a person through the pending ones, and the `cs://proposals` resource updates when they change.
 
 Turn the `actions` toolset on only for deployments whose users should be able to change live systems through an assistant. ConnectSecure's roles still apply on top.
 
@@ -83,7 +70,6 @@ Writes that need confirmation return a dry run with a `confirmation_token` first
 | `patch_review` | Missing operating system patches: what is pending, where, and what to patch first |
 | `incident_handoff` | Handoff for the next technician on an asset: timeline, evidence, what was done, next step |
 | `psa_ticket_note` | Findings and work written as a PSA ticket note, customer-safe or internal |
-| `review_proposals` | Pending proposals, one at a time: what each would do, the evidence, approve or reject |
 
 ## Resources
 
@@ -92,8 +78,6 @@ Writes that need confirmation return a dry run with a `confirmation_token` first
 | `cs://assets/{id}` | assets |
 | `cs://companies/{id}` | companies |
 | `cs://events/inbox` | events |
-| `cs://triggers/routes` | triggers |
-| `cs://proposals` | proposals |
 
 Resource subscriptions are notified when an alert webhook names the asset, and when the inbox changes.
 

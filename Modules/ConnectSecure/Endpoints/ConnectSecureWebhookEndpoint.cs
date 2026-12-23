@@ -7,13 +7,12 @@ using ConnectSecureMcp.Modules.Common.Security;
 using ConnectSecureMcp.Modules.Mcp;
 using ConnectSecureMcp.Modules.ConnectSecure.Caching;
 using ConnectSecureMcp.Modules.ConnectSecure.Events;
-using ConnectSecureMcp.Modules.Triggers;
 
 namespace ConnectSecureMcp.Modules.ConnectSecure.Endpoints;
 
 /// <summary>
 /// Receives ConnectSecure alert webhooks (relayed by automation or a PSA, authenticated with Basic or Bearer),
-/// queues them in the event inbox, routes them to triggers and evicts the cached reads they affect.
+/// queues them in the event inbox and evicts the cached reads they affect.
 /// </summary>
 internal static class ConnectSecureWebhookEndpoint {
     internal const string WebhookSecretEnv = "CS_WEBHOOK_SECRET";
@@ -42,7 +41,7 @@ internal static class ConnectSecureWebhookEndpoint {
     private static async Task<IResult> HandleAsync(
         HttpContext http, ConnectSecureReadCache cache, ConnectSecureSettings config, ILoggerFactory loggerFactory,
         IEventInbox inbox, EventInboxMetrics metrics, McpToolsets toolsets,
-        IMcpResourceNotifier resourceNotifier, TriggerEventRouter triggerRouter, TriggerOptions triggerOptions) {
+        IMcpResourceNotifier resourceNotifier) {
         var logger = loggerFactory.CreateLogger(typeof(ConnectSecureWebhookEndpoint));
         if (!IsAuthorized(http.Request.Headers.Authorization.ToString())) {
             logger.LogWarning("ConnectSecure webhook rejected — bad credentials | ip={Ip}",
@@ -69,12 +68,10 @@ internal static class ConnectSecureWebhookEndpoint {
         logger.LogInformation("ConnectSecure webhook | records={Records} tenantWide={TenantWide}",
             records.Count == 0 ? "none" : string.Join(",", records), tenantWide);
         var deliveries = EventInboxDeliveries.Parse(body);
-        IReadOnlyDictionary<string, string>? eventIds = null;
-        if (toolsets.EnabledToolsets.Contains(McpToolsets.Events) || triggerOptions.Enabled) {
-            eventIds = await AppendToInboxAsync(inbox, metrics, logger, tenant, deliveries, http.RequestAborted).ConfigureAwait(false);
+        if (toolsets.EnabledToolsets.Contains(McpToolsets.Events)) {
+            await AppendToInboxAsync(inbox, metrics, logger, tenant, deliveries, http.RequestAborted).ConfigureAwait(false);
         }
         await NotifyResourcesAsync(resourceNotifier, deliveries, toolsets, http.RequestAborted).ConfigureAwait(false);
-        await triggerRouter.RouteAsync(tenant, deliveries, eventIds, http.RequestAborted).ConfigureAwait(false);
         return Results.NoContent();
     }
 

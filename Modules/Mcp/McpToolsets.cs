@@ -18,11 +18,9 @@ internal sealed class McpToolsets {
     internal const string Reports = "reports";
     internal const string Actions = "actions";
     internal const string Events = "events";
-    internal const string Triggers = "triggers";
-    internal const string Proposals = "proposals";
 
     internal static readonly string[] Defaults = [Core, Api, Companies, Assets, Vulnerabilities, Compliance, Reports];
-    internal static readonly string[] OptIn = [Actions, Events, Triggers, Proposals];
+    internal static readonly string[] OptIn = [Actions, Events];
     internal static readonly string[] All = [.. Defaults, .. OptIn];
 
     internal static readonly IReadOnlyDictionary<string, McpToolInfo> Tools = BuildTools();
@@ -44,16 +42,13 @@ internal sealed class McpToolsets {
 
     internal static bool IsWrite(string toolName) => Tools.TryGetValue(toolName, out var info) && info.Writes;
 
-    /// <summary>The default toolsets; <see cref="Events"/> and <see cref="Triggers"/> join automatically when configured.
+    /// <summary>The default toolsets; <see cref="Events"/> joins automatically when the webhook is configured.
     /// <see cref="Actions"/> (scans, patches, suppressions) is only ever on when MCP_TOOLSETS names it.</summary>
-    internal static string[] DefaultsFor(bool webhookReceiver, bool triggers = false) =>
-        [.. Defaults,
-            .. webhookReceiver ? [Events] : Array.Empty<string>(),
-            .. triggers ? [Triggers] : Array.Empty<string>()];
+    internal static string[] DefaultsFor(bool webhookReceiver) => webhookReceiver ? [.. Defaults, Events] : Defaults;
 
-    internal static McpToolsets FromConfiguration(IConfiguration configuration, bool webhookReceiver = false, bool triggers = false) {
+    internal static McpToolsets FromConfiguration(IConfiguration configuration, bool webhookReceiver = false) {
         ArgumentNullException.ThrowIfNull(configuration);
-        var toolsets = ParseToolsets(configuration[ToolsetsEnv], DefaultsFor(webhookReceiver, triggers));
+        var toolsets = ParseToolsets(configuration[ToolsetsEnv], DefaultsFor(webhookReceiver));
         var enabled = ParseEnabledTools(configuration[EnabledToolsEnv], toolsets);
         return new McpToolsets(toolsets, enabled);
     }
@@ -149,10 +144,6 @@ internal sealed class McpToolsets {
         Add(Reports, true, "create_report");
         Add(Actions, true, "scan_agent", "external_scan", "patch_assets", "suppress_problem");
         Add(Events, false, "events_list", "events_claim", "events_complete");
-        Add(Triggers, false, "triggers_list");
-        Add(Triggers, true, "trigger_fire");
-        Add(Proposals, false, "proposal_list", "proposal_create", "proposal_reject");
-        Add(Proposals, true, "proposal_approve");
         return tools;
     }
 }
