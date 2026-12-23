@@ -11,8 +11,8 @@ namespace ConnectSecureMcp.Modules.Authentication.Endpoints;
 
 /// <summary>
 /// Browser sign-in to ConnectSecure: an email, password and two-factor form that <see cref="ConnectSecureSignIn"/> uses to sign
-/// in to ConnectSecure as the user, or a sign-in at ConnectSecure whose resulting address the user pastes back. Only the
-/// resulting tokens are kept.
+/// in to ConnectSecure as the user, a sign-in at ConnectSecure whose resulting address the user pastes back, or the user's API key.
+/// Passwords are never kept: a session holds the resulting tokens, or the API key.
 /// </summary>
 internal static class SignInEndpoints {
     internal const long PendingLifetimeMs = 10 * 60 * 1000;
@@ -20,6 +20,8 @@ internal static class SignInEndpoints {
     public static void MapSignIn(this IEndpointRouteBuilder app) {
         app.MapGet("/signin", Page).RequireRateLimiting("oauth");
         app.MapPost("/signin/local", Local).DisableAntiforgery().WithMetadata(new RequestSizeLimitAttribute(OAuthEndpointLimits.MaxBodyBytes)).RequireRateLimiting(LocalSignInRateLimitPolicy);
+        app.MapGet("/signin/key", ApiKeyPage).RequireRateLimiting("oauth");
+        app.MapPost("/signin/key", ApiKey).DisableAntiforgery().WithMetadata(new RequestSizeLimitAttribute(OAuthEndpointLimits.MaxBodyBytes)).RequireRateLimiting(LocalSignInRateLimitPolicy);
         app.MapGet("/signin/portal", PortalPage).RequireRateLimiting("oauth");
         app.MapPost("/signin/portal", Portal).DisableAntiforgery().WithMetadata(new RequestSizeLimitAttribute(OAuthEndpointLimits.MaxBodyBytes)).RequireRateLimiting(LocalSignInRateLimitPolicy);
     }
@@ -32,6 +34,14 @@ internal static class SignInEndpoints {
 
     internal static string PortalSignInUrl(AppConfig config, string state) =>
         $"{AppConfigRuntime.ResolveAuthBaseUrl(config)}/signin/portal?state={Uri.EscapeDataString(state)}";
+
+    internal static string ApiKeySignInUrl(AppConfig config, string state) =>
+        $"{AppConfigRuntime.ResolveAuthBaseUrl(config)}/signin/key?state={Uri.EscapeDataString(state)}";
+
+    private static IResult ApiKeyPage(AppConfig config, IOAuthFlowStore flowStore, [FromQuery] string? state) =>
+        TryPeek(flowStore, state, out var pending)
+            ? ServerPages.ApiKeySignIn(config, state!, Requester(pending))
+            : Expired(config);
 
     private static IResult Page(AppConfig config, IOAuthFlowStore flowStore, [FromQuery] string? state) =>
         TryPeek(flowStore, state, out var pending)
@@ -66,24 +76,64 @@ internal static class SignInEndpoints {
             return ServerPages.SignIn(config, state!, requester, "Enter your ConnectSecure email and password.", username);
         }
         var user = username.Trim();
-        if (!throttle.TryReserve(user)) {
-            logger.LogWarning("Local sign-in throttled for a username | state={StateHint}", SecretRedactor.Hint(state));
+        return await AttemptAsync(config, throttle, flowStore, tokenStore, logger, state!, pending, user,
+            () => signIn.LoginAsync(user, password, totp, cancellationToken),
+            error => ServerPages.SignIn(config, state!, requester, error, user)).ConfigureAwait(false);
+    }
+
+    private static async Task<IResult> ApiKey(
+        AppConfig config,
+        LocalSignInThrottle throttle,
+        IOAuthFlowStore flowStore,
+        ITokenStore tokenStore,
+        ConnectSecureSignIn signIn,
+        ILogger<SignInMarker> logger,
+        [FromForm] string? state,
+        [FromForm] string? client_id,
+        [FromForm] string? client_secret,
+        CancellationToken cancellationToken) {
+        if (!TryTake(flowStore, state, out var pending)) {
+            return Expired(config);
+        }
+        var requester = Requester(pending);
+        if (string.IsNullOrWhiteSpace(client_id) || string.IsNullOrWhiteSpace(client_secret)) {
             flowStore.AddPending(state!, pending);
-            return ServerPages.SignIn(config, state!, requester,
-                "Too many failed sign-ins for this email. Wait 15 minutes and try again.", user);
+            return ServerPages.ApiKeySignIn(config, state!, requester, "Enter the API key's client ID and secret.", client_id);
+        }
+        var id = client_id.Trim();
+        return await AttemptAsync(config, throttle, flowStore, tokenStore, logger, state!, pending, "api-key:" + id,
+            () => signIn.LoginWithApiKeyAsync(id, client_secret.Trim(), cancellationToken),
+            error => ServerPages.ApiKeySignIn(config, state!, requester, error, id)).ConfigureAwait(false);
+    }
+
+    private static async Task<IResult> AttemptAsync(
+        AppConfig config,
+        LocalSignInThrottle throttle,
+        IOAuthFlowStore flowStore,
+        ITokenStore tokenStore,
+        ILogger<SignInMarker> logger,
+        string state,
+        PendingAuth pending,
+        string account,
+        Func<Task<ConnectSecureLogin>> login,
+        Func<string, IResult> retry) {
+        if (!throttle.TryReserve(account)) {
+            logger.LogWarning("Local sign-in throttled for an account | state={StateHint}", SecretRedactor.Hint(state));
+            flowStore.AddPending(state, pending);
+            return retry("Too many failed sign-ins for this account. Wait 15 minutes and try again.");
         }
         try {
-            var login = await signIn.LoginAsync(user, password, totp, cancellationToken).ConfigureAwait(false);
-            throttle.Succeeded(user);
+            var result = await login().ConfigureAwait(false);
+            throttle.Succeeded(account);
             logger.LogInformation("Local sign-in OK | state={StateHint}", SecretRedactor.Hint(state));
-            return await SignInCompletion.CompleteAsync(pending, login, tokenStore, flowStore, logger).ConfigureAwait(false);
+            return await SignInCompletion.CompleteAsync(pending, result, tokenStore, flowStore, logger).ConfigureAwait(false);
         } catch (ConnectSecureSignInException ex) {
             logger.LogWarning("Local sign-in refused | code={Code}", ex.Code);
             // Only a wrong password or code is a guess; a ConnectSecure throttle or missing code must not lock the user out.
             if (ex.Code is not ("bad_credentials" or "bad_totp")) {
-                throttle.Refund(user);
-                flowStore.AddPending(state!, pending);
-                return ServerPages.SignIn(config, state!, requester, ex.Message, user);
+                throttle.Refund(account);
+                flowStore.AddPending(state, pending);
+                return retry(ex.Message);
             }
             var next = AfterFailedAttempt(pending);
             if (next.FailedAttempts >= MaxLocalAttempts) {
@@ -91,12 +141,12 @@ internal static class SignInEndpoints {
                     "Too many failed attempts for this sign-in. Start again from your MCP client.",
                     StatusCodes.Status400BadRequest, "error");
             }
-            flowStore.AddPending(state!, next);
-            return ServerPages.SignIn(config, state!, requester, ex.Message, user);
+            flowStore.AddPending(state, next);
+            return retry(ex.Message);
         } catch (HttpRequestException) {
-            throttle.Refund(user);
-            flowStore.AddPending(state!, pending);
-            return ServerPages.SignIn(config, state!, requester, "ConnectSecure could not be reached. Try again.", user);
+            throttle.Refund(account);
+            flowStore.AddPending(state, pending);
+            return retry("ConnectSecure could not be reached. Try again.");
         }
     }
 

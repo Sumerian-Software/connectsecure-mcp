@@ -12,9 +12,9 @@ Release history is in [GitHub Releases](https://github.com/Sumerian-Software/con
 ## Highlights
 
 ### Sign in as yourself
-- **Real per-user sessions:** users sign in with their ConnectSecure email, password and two-factor code, or on ConnectSecure's own pages with SSO or a passkey. ConnectSecure issues them their own token, so their role decides what the assistant can see and do. No shared client id and secret sits behind the tools.
+- **Real per-user sessions:** users sign in with their ConnectSecure email, password and two-factor code, on ConnectSecure's own pages with SSO or a passkey, or with their own ConnectSecure API key. ConnectSecure issues them their own token, so their role decides what the assistant can see and do. No shared client id and secret sits behind the tools.
 - **No setup in ConnectSecure:** the server signs users in the way the ConnectSecure portal does. You give it your pod URL and company name.
-- **API keys only for headless use:** scheduled runners have no one to sign in, so those can use an API key.
+- **API keys:** the documented way into ConnectSecure's API works everywhere: on the sign-in page, as `CS_API_KEY` in desktop mode, and for scheduled jobs that have no one to sign in.
 - **Limits:** with a password sign-in, the password passes through this server. SSO and passkey sign-ins need one address copied from the portal and pasted back. Read [how sign-in works](docs/SETUP.md#how-sign-in-works) before you deploy it.
 
 ### Typed tools for day-to-day vulnerability work

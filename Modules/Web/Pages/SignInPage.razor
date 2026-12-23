@@ -17,6 +17,7 @@
     </form>
     <p class="hint">Do you use SSO, a passkey or a security key?</p>
     <p><a class="button secondary" href="@PortalSignInUrl">Sign in at ConnectSecure</a></p>
+    <p><a class="button secondary" href="@ApiKeySignInUrl">Use an API key</a></p>
     <p class="hint">With a password, this server signs in to ConnectSecure for you and doesn't keep your password.</p>
 </ServerPage>
 
@@ -36,6 +37,9 @@
 
     [Parameter, EditorRequired]
     public string PortalSignInUrl { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string ApiKeySignInUrl { get; set; } = "";
 
     [Parameter]
     public string? Email { get; set; }

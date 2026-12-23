@@ -184,6 +184,21 @@ internal sealed class ConnectSecureSignIn {
         }
     }
 
+    /// <summary>Checks a user's API key with ConnectSecure. The key always gets this server's tenant, so another tenant's key can't sign in.</summary>
+    public async Task<ConnectSecureLogin> LoginWithApiKeyAsync(string clientId, string clientSecret, CancellationToken cancellationToken) {
+        if (clientId.Any(c => c is '+' or ':' || char.IsWhiteSpace(c) || char.IsControl(c))) {
+            throw new ConnectSecureSignInException(
+                "Enter only the client ID, without the company name or the secret.", "bad_client_id");
+        }
+        var key = $"{_settings.Tenant}+{clientId}:{clientSecret}";
+        var service = await ServiceCredentialAsync(key, cancellationToken).ConfigureAwait(false)
+            ?? throw new ConnectSecureSignInException("ConnectSecure rejected the client ID or secret.", "bad_credentials");
+        var claims = JwtClaimsReader.TryReadClaims(ConnectSecureCredential.ServiceToken(service));
+        return new ConnectSecureLogin(
+            ConnectSecureCredential.ApiKey(key), "", (_time.GetUtcNow() + TokenLifetime.SessionMaxAge).ToUnixTimeMilliseconds(),
+            ConnectSecureCredential.Claim(claims, "email") ?? "API key " + clientId);
+    }
+
     /// <summary>Exchanges an API key for the short-lived credential requests are sent with; null when ConnectSecure refuses it.</summary>
     public async Task<string?> ServiceCredentialAsync(string apiKey, CancellationToken cancellationToken) {
         var cacheKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(apiKey)));
@@ -194,6 +209,11 @@ internal sealed class ConnectSecureSignIn {
         using var request = new HttpRequestMessage(HttpMethod.Post, _settings.Url.TrimEnd('/') + ServiceTokenPath);
         request.Headers.Add("Client-Auth-Token", Convert.ToBase64String(Encoding.UTF8.GetBytes(apiKey)));
         using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
+        if ((int)response.StatusCode is 429 or >= 500) {
+            _logger.LogWarning("ConnectSecure didn't check the API key | status={Status}", (int)response.StatusCode);
+            throw new ConnectSecureSignInException(
+                $"ConnectSecure answered {((int)response.StatusCode).ToString(CultureInfo.InvariantCulture)} when checking the API key. Try again shortly.", "unreachable");
+        }
         using var body = await ReadJsonAsync(response, cancellationToken).ConfigureAwait(false);
         var data = body.RootElement.ValueKind == JsonValueKind.Object && body.RootElement.TryGetProperty("data", out var d) ? d : body.RootElement;
         if (!response.IsSuccessStatusCode || String(data, "access_token") is not { } token || String(data, "user_id") is not { } userId) {

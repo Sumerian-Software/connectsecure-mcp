@@ -20,6 +20,8 @@ internal static class ConnectSecureCredential {
 
     internal static string Service(string userId, string accessToken) => ServicePrefix + userId + ":" + accessToken;
 
+    internal static string ServiceToken(string credential) => credential[ServicePrefix.Length..].Split(':', 2)[1];
+
     internal static bool IsApiKey(string credential) => credential.StartsWith(ApiKeyPrefix, StringComparison.Ordinal);
 
     internal static bool IsService(string credential) => credential.StartsWith(ServicePrefix, StringComparison.Ordinal);
@@ -37,8 +39,8 @@ internal static class ConnectSecureCredential {
         string? userId;
         string token;
         if (IsService(credential)) {
-            var parts = credential[ServicePrefix.Length..].Split(':', 2);
-            (userId, token) = (parts[0], parts[1]);
+            userId = credential[ServicePrefix.Length..].Split(':', 2)[0];
+            token = ServiceToken(credential);
         } else {
             token = Secret(credential);
             var claims = JwtClaimsReader.TryReadClaims(token);

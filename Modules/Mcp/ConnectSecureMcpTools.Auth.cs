@@ -105,7 +105,7 @@ internal partial class ConnectSecureMcpTools {
             tenant = appConfig.ConnectSecure.Tenant,
             cs_url = appConfig.ConnectSecure.Url,
             roles = session is null ? [] : ConnectSecureIdentity.Roles(JwtClaimsReader.TryReadClaims(ConnectSecureCredential.Secret(session.AccessToken))),
-            token_expires_at = session is { ExpiresAt: > 0 } s
+            token_expires_at = !client.UsesApiKey && session is { ExpiresAt: > 0 } s
                 ? DateTimeOffset.FromUnixTimeMilliseconds(s.ExpiresAt).ToString("O", CultureInfo.InvariantCulture)
                 : null,
             session_started_at = session is { CreatedAt: > 0 } c

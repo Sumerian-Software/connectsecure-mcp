@@ -1,0 +1,44 @@
+<ServerPage Title="Use an API key" AssetsPath="@AssetsPath">
+    <p>Use a ConnectSecure API key for <code>@Tenant</code>. It acts as the ConnectSecure user it was created for.</p>
+    <p>Signing in lets <code>@Requester</code> act as that user in ConnectSecure. Continue only if you started this from your own MCP client.</p>
+    @if (Error is not null) {
+        <p class="error" role="alert">@Error</p>
+    }
+    <form method="post" action="@Action">
+        <input type="hidden" name="state" value="@State">
+        <label for="client_id">Client ID</label>
+        <input id="client_id" name="client_id" autocomplete="off" autocapitalize="none" spellcheck="false" required value="@ClientId">
+        <label for="client_secret">Client secret</label>
+        <input id="client_secret" name="client_secret" type="password" autocomplete="off" required aria-describedby="secret-hint">
+        <p class="hint" id="secret-hint">This server keeps the key, encrypted, until you sign out or the session ends.</p>
+        <button class="button" type="submit">Sign in</button>
+    </form>
+    <p class="hint"><a href="@PasswordUrl">Sign in with your ConnectSecure account instead</a></p>
+</ServerPage>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Tenant { get; set; } = "";
+
+    /// <summary>Where the sign-in hands its access.</summary>
+    [Parameter, EditorRequired]
+    public string Requester { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string PasswordUrl { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Action { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string State { get; set; } = "";
+
+    [Parameter]
+    public string? ClientId { get; set; }
+
+    [Parameter]
+    public string? Error { get; set; }
+
+    [Parameter, EditorRequired]
+    public string AssetsPath { get; set; } = "";
+}

@@ -16,7 +16,7 @@
 Every MCP call runs as a real ConnectSecure user, with that user's role. No shared API key sits behind the MCP tools.
 
 1. The MCP client (Claude, VS Code, ChatGPT, …) runs OAuth 2.1 with PKCE against this server (`/authorize`, `/token`, dynamic client registration on `/register`).
-2. `/authorize` sends the browser to this server's sign-in page, which offers two ways in: the user's ConnectSecure **email, password and two-factor code**, or **Sign in at ConnectSecure** for SSO, passkeys and security keys ([below](#sso-passkeys-and-security-keys)).
+2. `/authorize` sends the browser to this server's sign-in page, which offers three ways in: the user's ConnectSecure **email, password and two-factor code**, **Sign in at ConnectSecure** for SSO, passkeys and security keys ([below](#sso-passkeys-and-security-keys)), or **Use an API key** ([below](#api-keys)).
 3. For a password, the server signs the user in at ConnectSecure's identity provider the way the ConnectSecure portal does: it looks up the tenant's public client, starts an authorization code flow with PKCE, fills in the provider's login pages, and exchanges the code for tokens.
 4. The server keeps the user's ID token and refresh token, encrypted at rest, and never stores the password or the two-factor code. The MCP client only gets an opaque `mcp_…` token.
 5. The ID token lasts about 12 hours, and **so does the sign-in** unless ConnectSecure lets your tenant renew it. The server tries to renew with the refresh token; some tenants aren't allowed to ("ConnectSecure doesn't let this tenant renew sign-ins" in the log). When the token can't be renewed, or `MCP_SESSION_MAX_AGE_DAYS` passes, the MCP client is sent through sign-in again.
@@ -32,13 +32,23 @@ ConnectSecure only returns a sign-in to its own portal, so the user carries the 
 
 The code works once, and only with the secret this server made for that sign-in. The password never reaches this server.
 
+### API keys
+
+An API key is the sign-in ConnectSecure documents for its API. Choose **Use an API key** on the sign-in page and enter the key's client ID and secret. The server adds the company name from `CS_TENANT`, so a key for another tenant is refused.
+
+- **It acts as one user.** Everything done with a key counts as the ConnectSecure user it was created for, with that user's role. Give each person their own key.
+- **It lasts longer.** The server exchanges the key for short-lived tokens as needed, so the session lasts until `MCP_SESSION_MAX_AGE_DAYS` (default 30), not about 12 hours.
+- **The key is stored.** Unlike a password, the server keeps it, encrypted at rest, until the user signs out or the session ends. Signing out doesn't revoke the key: do that in ConnectSecure.
+
+Desktop mode can use `CS_API_KEY` instead ([Local (stdio)](#local-stdio)), and callers without a browser use [client_credentials](#headless-callers-client_credentials).
+
 ### What to know before you deploy it
 
 - **Passwords pass through this server**, unless the user chooses **Sign in at ConnectSecure**. ConnectSecure only lets its own portal receive a sign-in, so this server can't hand users to ConnectSecure's login page and get them back. Run it only where you'd trust it with those credentials, over HTTPS.
 - **One tenant per server.** `CS_TENANT` fixes the company. The sign-in page doesn't ask for it, and an account without a role in that tenant is refused.
 - **SSO, passkeys and security keys** work only through **Sign in at ConnectSecure**. An account still being set up (a new password, two-factor not finished) has to sign in to the portal once first.
 - **It follows ConnectSecure's login pages.** They aren't a published interface. If ConnectSecure changes them, password sign-in stops with "ConnectSecure showed a sign-in page this server doesn't recognise" until this server is updated.
-- **Lockout.** Five failed sign-ins for one email within 15 minutes block that email on this server, and ConnectSecure's own throttling applies too.
+- **Lockout.** Five failed sign-ins for one email or API key within 15 minutes block it on this server, and ConnectSecure's own throttling applies too.
 
 ## Troubleshooting sign-in
 
@@ -50,6 +60,7 @@ The code works once, and only with the secret this server made for that sign-in.
 | "This account signs in through an external identity provider (SSO)" | Choose **Sign in at ConnectSecure** on the sign-in page |
 | "That address has no sign-in code" | The portal wasn't signed in yet, so it dropped the code. Sign in to the portal, then choose **Get code** again |
 | "ConnectSecure wants this account to finish its setup" | Sign in to the ConnectSecure portal once, then try again |
+| "ConnectSecure rejected the client ID or secret" | Check both values, that the key still exists, and that `CS_TENANT` is the company the key belongs to |
 | "ConnectSecure is throttling sign-in attempts" | Wait a minute |
 | "ConnectSecure didn't answer" | Let the server reach your pod, `configuration.myconnectsecure.com` and the identity provider (`authprod`, `authprodeu` or `authprodrow` `.myconnectsecure.com`) on port 443 |
 
