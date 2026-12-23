@@ -1,0 +1,18 @@
+<ServerPage Title="@Title" AssetsPath="@AssetsPath">
+    <p class="@Tone">@Message</p>
+</ServerPage>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Message { get; set; } = "";
+
+    /// <summary>A state class from pages.css, when the message reports a state.</summary>
+    [Parameter]
+    public string? Tone { get; set; }
+
+    [Parameter, EditorRequired]
+    public string AssetsPath { get; set; } = "";
+}

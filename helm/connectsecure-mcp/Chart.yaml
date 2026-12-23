@@ -1,0 +1,16 @@
+apiVersion: v2
+name: connectsecure-mcp
+description: A Helm chart for the ConnectSecure MCP server, with users signing in with their own ConnectSecure account
+type: application
+version: 0.1.0-alpha.1
+appVersion: "0.1.0-alpha.1"
+keywords:
+  - connectsecure
+  - mcp
+  - oauth
+  - dotnet
+maintainers:
+  - name: ConnectSecure MCP Team
+home: https://github.com/Sumerian-Software/connectsecure-mcp
+sources:
+  - https://github.com/Sumerian-Software/connectsecure-mcp

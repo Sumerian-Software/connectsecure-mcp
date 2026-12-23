@@ -1,0 +1,42 @@
+{
+  "rules": [
+    {
+      "name": "exploited-software",
+      "enabled": true,
+      "events": ["alert.failure"],
+      "conditions": {
+        "severities": ["critical", "error"],
+        "alert_types": ["vulnerability"]
+      },
+      "prompt": "A vulnerability alert fired for an asset. Find the critical and high problems on it, check their CVEs for a high EPSS score and an available fix, and name the software responsible. If exactly one application explains the alert and ConnectSecure lists a remediation for it, propose patching it on this asset without a restart.",
+      "read_tools": ["cs_get_asset", "cs_list_asset_vulnerabilities", "cs_list_asset_software", "cs_get_cve", "cs_list_remediations", "cs_list_suppressions"],
+      "propose_tools": ["cs_patch_assets"],
+      "complete_event": true
+    },
+    {
+      "name": "new-open-ports",
+      "enabled": true,
+      "events": ["alert.failure"],
+      "conditions": {
+        "alert_types": ["port"]
+      },
+      "prompt": "An alert reported an open port. Summarise which ports the asset exposes, which software likely listens on them, and what a technician should check first. Don't propose anything.",
+      "read_tools": ["cs_get_asset", "cs_list_asset_ports", "cs_list_asset_software", "cs_list_external_scans"],
+      "complete_event": true,
+      "max_tokens": 30000
+    },
+    {
+      "name": "pending-os-patches",
+      "enabled": false,
+      "events": ["alert.failure"],
+      "conditions": {
+        "alert_types": ["patch"],
+        "exclude_asset_ids": ["5012"]
+      },
+      "prompt": "A patch alert fired. List the operating system patches pending on the asset and how old they are. If any are critical, propose patching the operating system without a restart.",
+      "propose_tools": ["cs_patch_assets"],
+      "model": "a-larger-model-for-this-rule",
+      "timeout_seconds": 300
+    }
+  ]
+}

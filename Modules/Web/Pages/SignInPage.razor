@@ -1,0 +1,48 @@
+<ServerPage Title="Sign in" AssetsPath="@AssetsPath">
+    <p>Use your ConnectSecure account for <code>@Tenant</code>.</p>
+    <p>Signing in lets <code>@Requester</code> act as you in ConnectSecure. Continue only if you started this from your own MCP client.</p>
+    @if (Error is not null) {
+        <p class="error" role="alert">@Error</p>
+    }
+    <form method="post" action="@Action">
+        <input type="hidden" name="state" value="@State">
+        <label for="username">Email</label>
+        <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required value="@Email">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <label for="totp">Two-factor code</label>
+        <input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" title="Six digits" aria-describedby="totp-hint">
+        <p class="hint" id="totp-hint">Leave the code empty if your account doesn't use one.</p>
+        <button class="button" type="submit">Sign in</button>
+    </form>
+    <p class="hint">Do you use SSO, a passkey or a security key?</p>
+    <p><a class="button secondary" href="@PortalSignInUrl">Sign in at ConnectSecure</a></p>
+    <p class="hint">With a password, this server signs in to ConnectSecure for you and doesn't keep your password.</p>
+</ServerPage>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Tenant { get; set; } = "";
+
+    /// <summary>Where the sign-in hands its access.</summary>
+    [Parameter, EditorRequired]
+    public string Requester { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Action { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string State { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string PortalSignInUrl { get; set; } = "";
+
+    [Parameter]
+    public string? Email { get; set; }
+
+    [Parameter]
+    public string? Error { get; set; }
+
+    [Parameter, EditorRequired]
+    public string AssetsPath { get; set; } = "";
+}

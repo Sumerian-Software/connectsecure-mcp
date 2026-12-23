@@ -1,0 +1,58 @@
+<ServerPage Title="Sign in at ConnectSecure" AssetsPath="@AssetsPath">
+    <p>For accounts on <code>@Tenant</code> that use SSO, a passkey or a security key. You sign in on ConnectSecure's own pages, then bring the result back here.</p>
+    <p>Signing in lets <code>@Requester</code> act as you in ConnectSecure. Continue only if you started this from your own MCP client.</p>
+    @if (Error is not null) {
+        <p class="error" role="alert">@Error</p>
+    }
+    <ol class="steps">
+        <li>
+            <p>Sign in to the ConnectSecure portal, if you aren't already.</p>
+            <a class="button secondary" href="@PortalUrl" target="_blank" rel="noopener noreferrer">Open portal</a>
+        </li>
+        <li>
+            <p>Get a sign-in code. The portal opens again, with the code at the end of its address.</p>
+            <a class="button secondary" href="@CodeUrl" target="_blank" rel="noopener noreferrer">Get code</a>
+        </li>
+        <li>
+            <form method="post" action="@Action">
+                <input type="hidden" name="state" value="@State">
+                <label for="address">Copy that whole address and paste it here</label>
+                <input id="address" name="address" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="address-hint">
+                <p class="hint" id="address-hint">It contains <code>#code=</code>. The code works once, and only here.</p>
+                <button class="button" type="submit">Sign in</button>
+            </form>
+        </li>
+    </ol>
+    <p class="hint"><a href="@PasswordUrl">Use an email and password instead</a></p>
+</ServerPage>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Tenant { get; set; } = "";
+
+    /// <summary>Where the sign-in hands its access.</summary>
+    [Parameter, EditorRequired]
+    public string Requester { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string PortalUrl { get; set; } = "";
+
+    /// <summary>ConnectSecure's authorization URL for this sign-in.</summary>
+    [Parameter, EditorRequired]
+    public string CodeUrl { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string PasswordUrl { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Action { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string State { get; set; } = "";
+
+    [Parameter]
+    public string? Error { get; set; }
+
+    [Parameter, EditorRequired]
+    public string AssetsPath { get; set; } = "";
+}
