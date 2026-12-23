@@ -35,8 +35,20 @@ internal static class ServerPages {
             [nameof(SignInPage.Action)] = AppConfigRuntime.ResolveAuthBaseUrl(config) + "/signin/local",
             [nameof(SignInPage.State)] = state,
             [nameof(SignInPage.PortalSignInUrl)] = SignInEndpoints.PortalSignInUrl(config, state),
+            [nameof(SignInPage.ApiKeySignInUrl)] = SignInEndpoints.ApiKeySignInUrl(config, state),
             [nameof(SignInPage.Email)] = email,
             [nameof(SignInPage.Error)] = error
+        });
+
+    internal static IResult ApiKeySignIn(AppConfig config, string state, string requester, string? error = null, string? clientId = null) =>
+        Render<ApiKeySignInPage>(config, new() {
+            [nameof(ApiKeySignInPage.Tenant)] = config.ConnectSecure.Tenant,
+            [nameof(ApiKeySignInPage.Requester)] = requester,
+            [nameof(ApiKeySignInPage.PasswordUrl)] = SignInEndpoints.SignInUrl(config, state),
+            [nameof(ApiKeySignInPage.Action)] = AppConfigRuntime.ResolveAuthBaseUrl(config) + "/signin/key",
+            [nameof(ApiKeySignInPage.State)] = state,
+            [nameof(ApiKeySignInPage.ClientId)] = clientId,
+            [nameof(ApiKeySignInPage.Error)] = error
         });
 
     internal static IResult PortalSignIn(AppConfig config, string state, string requester, string codeUrl, string? error = null) =>
