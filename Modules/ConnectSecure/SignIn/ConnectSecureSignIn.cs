@@ -5,6 +5,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using ConnectSecureMcp.Modules.Common.Security;
 using ConnectSecureMcp.Modules.Authentication.Services;
 using ConnectSecureMcp.Modules.Common.Models;
 using ConnectSecureMcp.Modules.ConnectSecure.Services;
@@ -285,7 +286,7 @@ internal sealed class ConnectSecureSignIn {
             }
             var html = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             var form = LoginPageReader.Read(html);
-            _logger.LogDebug("ConnectSecure login page | status={Status} step={Step}", (int)response.StatusCode, form?.Step);
+            _logger.LogDebug("ConnectSecure login page | status={Status} answered={Answered}", (int)response.StatusCode, submitted.Count);
             var step = form?.Step ?? LoginStep.Unknown;
             var value = Answer(step, submitted.Contains(step), username, password, totp);
             submitted.Add(step);
@@ -326,7 +327,7 @@ internal sealed class ConnectSecureSignIn {
     private string ReadCode(Uri target, string state) {
         var query = System.Web.HttpUtility.ParseQueryString(target.Query);
         if (query["error"] is { Length: > 0 } error) {
-            _logger.LogWarning("ConnectSecure refused the sign-in | error={Error}", error);
+            _logger.LogWarning("ConnectSecure refused the sign-in | error={Error}", LogValue.Clean(error));
             throw new ConnectSecureSignInException("ConnectSecure refused the sign-in. Try again, or sign in to the ConnectSecure portal to see why.", "refused");
         }
         return query["code"] is { Length: > 0 } code && string.Equals(query["state"], state, StringComparison.Ordinal)
