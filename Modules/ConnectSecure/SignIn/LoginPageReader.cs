@@ -32,6 +32,8 @@ internal static partial class LoginPageReader {
             .OrderBy(f => f.Step == LoginStep.Unknown)
             .FirstOrDefault();
 
+    internal static bool OffersExternalProvider(string html) => ExternalProviderPattern().IsMatch(html);
+
     private static LoginForm? ReadForm(Match form) {
         if (Attribute(form.Groups["attributes"].Value, "action") is not { Length: > 0 } action) {
             return null;
@@ -60,6 +62,9 @@ internal static partial class LoginPageReader {
     [GeneratedRegex("<form\\b(?<attributes>[^>]*)>(?<body>.*?)</form>",
         RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex FormPattern();
+
+    [GeneratedRegex("href\\s*=\\s*\"[^\"]*/login/externalidp\\?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex ExternalProviderPattern();
 
     [GeneratedRegex("<input\\b(?<attributes>[^>]*)>", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex InputPattern();

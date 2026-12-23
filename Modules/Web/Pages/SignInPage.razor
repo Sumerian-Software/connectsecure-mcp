@@ -4,21 +4,27 @@
     @if (Error is not null) {
         <p class="error" role="alert">@Error</p>
     }
-    <form method="post" action="@Action">
-        <input type="hidden" name="state" value="@State">
-        <label for="username">Email</label>
-        <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required value="@Email">
-        <label for="password">Password</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" required>
-        <label for="totp">Two-factor code</label>
-        <input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" title="Six digits" aria-describedby="totp-hint">
-        <p class="hint" id="totp-hint">Leave the code empty if your account doesn't use one.</p>
-        <button class="button" type="submit">Sign in</button>
-    </form>
-    <p class="hint">Do you use SSO, a passkey or a security key?</p>
-    <p><a class="button secondary" href="@PortalSignInUrl">Sign in at ConnectSecure</a></p>
-    <p><a class="button secondary" href="@ApiKeySignInUrl">Use an API key</a></p>
-    <p class="hint">With a password, this server signs in to ConnectSecure for you and doesn't keep your password.</p>
+    @if (OfferPassword) {
+        <form method="post" action="@Action">
+            <input type="hidden" name="state" value="@State">
+            <label for="username">Email</label>
+            <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required value="@Email">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+            <label for="totp">Two-factor code</label>
+            <input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" title="Six digits" aria-describedby="totp-hint">
+            <p class="hint" id="totp-hint">Leave the code empty if your account doesn't use one.</p>
+            <button class="button" type="submit">Sign in</button>
+        </form>
+        <p class="hint">Do you use SSO, a passkey or a security key?</p>
+        <p><a class="button secondary" href="@PortalSignInUrl">Sign in at ConnectSecure</a></p>
+        <p><a class="button secondary" href="@ApiKeySignInUrl">Use an API key</a></p>
+        <p class="hint">With a password, this server signs in to ConnectSecure for you and doesn't keep your password.</p>
+    } else {
+        <p><a class="button" href="@PortalSignInUrl">Sign in at ConnectSecure</a></p>
+        <p class="hint">Uses your organization's SSO. A password, passkey or security key works there too.</p>
+        <p><a class="button secondary" href="@ApiKeySignInUrl">Use an API key</a></p>
+    }
 </ServerPage>
 
 @code {
@@ -40,6 +46,9 @@
 
     [Parameter, EditorRequired]
     public string ApiKeySignInUrl { get; set; } = "";
+
+    [Parameter]
+    public bool OfferPassword { get; set; } = true;
 
     [Parameter]
     public string? Email { get; set; }
