@@ -17,5 +17,11 @@ internal sealed record WritePlan(string Method, string Path, string? AssetId, st
     /// <summary>Set by writes whose body needs a value read from ConnectSecure first.</summary>
     public Func<ConnectSecureClient, CancellationToken, Task<object>>? PrepareBody { get; init; }
 
+    /// <summary>Names the target when it isn't an asset or agent; appended to the summary.</summary>
+    public Func<ConnectSecureClient, CancellationToken, Task<string>>? DescribeTarget { get; init; }
+
+    /// <summary>Reads the record again after the write, so the result shows what ConnectSecure stored.</summary>
+    public Func<ConnectSecureClient, CancellationToken, Task<System.Text.Json.Nodes.JsonNode?>>? ReadBack { get; init; }
+
     public required string CacheArea { get; init; }
 }

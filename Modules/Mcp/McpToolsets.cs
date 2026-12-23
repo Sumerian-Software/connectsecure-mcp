@@ -137,7 +137,7 @@ internal sealed class McpToolsets {
         Add(Compliance, false, "list_compliance_types", "get_compliance_summary", "list_compliance_assets");
         Add(Reports, false, "list_jobs", "list_event_tickets", "list_reports", "list_report_jobs", "get_report_link");
         Add(Reports, true, "create_report");
-        Add(Actions, true, "scan_agent", "external_scan", "patch_assets", "suppress_problem");
+        Add(Actions, true, "scan_agent", "external_scan", "patch_assets", "suppress_problem", "close_suppression");
         return tools;
     }
 }

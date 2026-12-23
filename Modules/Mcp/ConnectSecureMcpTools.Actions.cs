@@ -198,6 +198,86 @@ internal sealed partial class ConnectSecureMcpTools {
         };
     }
 
+    // The portal's own call for deciding on suppressions; the API documentation doesn't list it.
+    private const string SuppressionDecisionPath = "/w/exception/suppress_vulnerability/updateexception";
+
+    private const int MaxSuppressionComment = 250;
+    private const int SuppressionReadBacks = 5;
+
+    [McpServerTool(ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
+    [Description("Reject an open suppression request, or end an approved suppression so the problem counts as a risk again. It can't approve one: a person does that in ConnectSecure. " +
+                 "Without confirm=true and the confirmation_token from its preview it only previews.")]
+    public static Task<string> CsCloseSuppression(
+        ConnectSecureClientFactory clientFactory,
+        IHttpContextAccessor? httpContextAccessor,
+        AppConfig appConfig,
+        ApiPolicy policy,
+        [Description("Suppression id from cs_list_suppressions")] long suppression_id,
+        [Description("reject (an Open request) or end (an Approved suppression)")] string decision,
+        [Description("Why, up to 250 characters; ConnectSecure keeps it with the record")] string comment,
+        [Description("true to do it; anything else previews")] bool confirm = false,
+        [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
+        McpServer? server = null,
+        ApiConfirmationTokens? tokens = null,
+        CancellationToken cancellationToken = default) =>
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+            CloseSuppressionPlan(suppression_id, decision, comment), cancellationToken);
+
+    internal static WritePlan CloseSuppressionPlan(long suppression_id, string decision, string comment) {
+        var id = Positive(suppression_id, "suppression_id");
+        var why = Required(comment, "comment");
+        if (why.Length > MaxSuppressionComment) {
+            throw new ToolInputException($"comment must be at most {Text(MaxSuppressionComment)} characters");
+        }
+        var reject = Required(decision, "decision").ToLowerInvariant() switch {
+            "reject" => true,
+            "end" => false,
+            _ => throw new ToolInputException("decision must be reject or end")
+        };
+        var (from, to) = reject ? ("Open", "Rejected") : ("Approved", "Unsuppressed");
+        return new WritePlan("POST", SuppressionDecisionPath, null,
+            $"{(reject ? "reject suppression request" : "end suppression")} {Text(id)}, because: {why}") {
+            Body = reject
+                ? new { id = new[] { id }, suppression_status = to, approver_comments = why }
+                : new { id = new[] { id }, suppression_status = to, unsuppress_comments = why },
+            CacheArea = ConnectSecureCacheTags.VulnerabilitiesArea,
+            DescribeTarget = async (client, ct) => {
+                var record = await SuppressionAsync(client, id, ct).ConfigureAwait(false);
+                var status = Str(record, "suppression_status");
+                return string.Equals(status, from, StringComparison.OrdinalIgnoreCase)
+                    ? $" ({Str(record, "problem_name")} on {Blank(Str(record, "asset_name")) ?? "every asset it covers"}, {Str(record, "company_name")})"
+                    : throw new ToolInputException($"suppression {Text(id)} is {status ?? "in an unknown state"}; {(reject ? "only an Open request can be rejected" : "only an Approved one can be ended")}");
+            },
+            ReadBack = async (client, ct) => {
+                // ConnectSecure can return the old status for a moment after it accepts the change.
+                for (var attempt = 1; ; attempt++) {
+                    var status = Str(await SuppressionAsync(client, id, ct).ConfigureAwait(false), "suppression_status");
+                    var changed = string.Equals(status, to, StringComparison.OrdinalIgnoreCase);
+                    if (changed || attempt == SuppressionReadBacks) {
+                        return new System.Text.Json.Nodes.JsonObject {
+                            ["suppression_status"] = status,
+                            ["changed"] = changed,
+                            ["note"] = changed ? null : "ConnectSecure accepted the change but still shows the old status. Check cs_list_suppressions before trying again."
+                        };
+                    }
+                    await Task.Delay(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
+                }
+            }
+        };
+    }
+
+    private static async Task<JsonElement> SuppressionAsync(ConnectSecureClient client, long id, CancellationToken cancellationToken) {
+        // Read live: a cached status could let a decision through on a request someone else already closed.
+        var data = await client.GetAsync<JsonElement>("/r/asset/suppress_vulnerability", new Dictionary<string, string>(StringComparer.Ordinal) {
+            ["condition"] = new SqlCondition().Equal("id", id).ToString(),
+            ["skip"] = "0",
+            ["limit"] = "1"
+        }, cancellationToken).ConfigureAwait(false);
+        return Rows(data) is [var record, ..] && Int(record, "id") == id
+            ? record
+            : throw new ToolInputException($"ConnectSecure has no suppression {Text(id)} you can see");
+    }
+
     private static long[] Ids(long[]? ids, string name, int max) {
         var distinct = (ids ?? []).Distinct().ToArray();
         return distinct.Length is 0 ? throw new ToolInputException($"{name} is required")
@@ -254,6 +334,9 @@ internal sealed partial class ConnectSecureMcpTools {
 
     /// <summary>The plan's summary with the asset's hostname, so a person can recognise the target.</summary>
     internal static async Task<string> DescribeTargetAsync(ConnectSecureClient client, WritePlan plan, CancellationToken cancellationToken) {
+        if (plan.DescribeTarget is { } describe) {
+            return plan.Summary + await describe(client, cancellationToken).ConfigureAwait(false);
+        }
         if (plan.Agent is { } scanner) {
             var (found, _) = await QueryAsync(client, new ListQuery("/r/company/agents", ConnectSecureCacheTags.AgentsArea) {
                 Where = new SqlCondition().Equal("id", scanner.Id).Equal("company_id", scanner.CompanyId),
@@ -288,6 +371,15 @@ internal sealed partial class ConnectSecureMcpTools {
         var body = plan.PrepareBody is { } prepare ? await prepare(client, cancellationToken).ConfigureAwait(false) : plan.Body;
         var result = await client.PostAsync<JsonElement>(plan.Path, body, cancellationToken: cancellationToken).ConfigureAwait(false);
         await client.InvalidateCacheAsync([ConnectSecureCacheTags.Resource(plan.CacheArea)], cancellationToken).ConfigureAwait(false);
-        return RenderData(result, extra: new System.Text.Json.Nodes.JsonObject { ["executed"] = true, ["action"] = target });
+        var extra = new System.Text.Json.Nodes.JsonObject { ["executed"] = true, ["action"] = target };
+        if (plan.ReadBack is { } readBack) {
+            try {
+                extra["now"] = await readBack(client, cancellationToken).ConfigureAwait(false);
+            } catch (Exception ex) when (ex is ConnectSecureApiException or ToolInputException or HttpRequestException) {
+                extra["now"] = "The change was sent, but reading the record back failed. Check it before trying again.";
+            }
+            await client.InvalidateCacheAsync([ConnectSecureCacheTags.Resource(plan.CacheArea)], cancellationToken).ConfigureAwait(false);
+        }
+        return RenderData(result, extra: extra);
     }
 }

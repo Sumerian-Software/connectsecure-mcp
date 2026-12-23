@@ -15,7 +15,7 @@ All tools are prefixed `cs_`. They run as the signed-in ConnectSecure user, so t
 | `vulnerabilities` | yes | `list_problems`, `list_problem_assets`, `get_cve`, `list_remediations`, `list_pending_patches`, `list_suppressions` |
 | `compliance` | yes | `list_compliance_types`, `get_compliance_summary`, `list_compliance_assets` |
 | `reports` | yes | `list_jobs`, `list_event_tickets`, `list_reports`, `create_report`, `list_report_jobs`, `get_report_link` |
-| `actions` | opt-in | `scan_agent`, `external_scan`, `patch_assets`, `suppress_problem` |
+| `actions` | opt-in | `scan_agent`, `external_scan`, `patch_assets`, `suppress_problem`, `close_suppression` |
 
 ### Actions
 
@@ -25,6 +25,7 @@ All tools are prefixed `cs_`. They run as the signed-in ConnectSecure user, so t
 | `external_scan` | Starts an external scan of a company's configured targets |
 | `patch_assets` | Patches one application, or the operating system, on up to 100 assets of one company now, optionally restarting them |
 | `suppress_problem` | Files a request to suppress one problem on one asset until a date; the approver you name decides it in ConnectSecure |
+| `close_suppression` | Rejects an open suppression request, or ends an approved suppression. It can't approve one. It uses the call ConnectSecure's portal makes, which isn't in the API documentation |
 
 Each one:
 

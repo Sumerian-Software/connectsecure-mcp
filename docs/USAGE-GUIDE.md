@@ -36,6 +36,8 @@ With `actions` on, pick the items to run. The assistant calls `cs_patch_assets` 
 
 When something can't be fixed: "suppress problem 55 on asset 5012 until 31 March because the host is isolated; lead@example.com approves". `cs_suppress_problem` files the request in ConnectSecure under your name. The approver you name decides it there; nothing is hidden until they do.
 
+To turn a request down, or to end a suppression early: "reject suppression request 812, we're patching instead". `cs_close_suppression` shows which problem and asset it is before it does anything. It can't approve a request: a person does that in ConnectSecure.
+
 ## Compliance
 
 Start from **`compliance_review`** with a standard from `cs_list_compliance_types`. The assistant finds the failing sections (`cs_get_compliance_summary`), explains what each requires, and lists the assets behind them (`cs_list_compliance_assets`). Automated checks don't cover manual controls, and the answer says which sections a person has to verify.
