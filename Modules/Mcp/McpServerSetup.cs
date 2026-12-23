@@ -43,7 +43,7 @@ internal static class McpServerSetup {
         next => async (context, cancellationToken) => {
             var result = await ToolAuditCore(next)(context, cancellationToken).ConfigureAwait(false);
             if (context.MatchedPrimitive is McpServerTool tool && result.Meta?.ContainsKey(McpToolRisk.MetaKey) != true) {
-                McpToolRisk.Annotate(result, tool.ProtocolTool, context.Params?.Arguments);
+                McpToolRisk.Annotate(result, tool.ProtocolTool);
             }
             return result;
         };
@@ -90,7 +90,7 @@ internal static class McpServerSetup {
                 using var cacheObservation = ConnectSecureCacheObservation.Begin();
                 var result = await next(context, deadline.Token).ConfigureAwait(false);
                 if (context.MatchedPrimitive is McpServerTool executed) {
-                    McpToolRisk.Annotate(result, executed.ProtocolTool, request.Arguments);
+                    McpToolRisk.Annotate(result, executed.ProtocolTool);
                 }
                 ConnectSecureCacheObservation.AppendNotice(result, cacheObservation.OldestHit, DateTimeOffset.UtcNow);
                 McpToolLimits.LimitText(result);

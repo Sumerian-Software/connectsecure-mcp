@@ -4,7 +4,6 @@ using System.Text;
 using ConnectSecureMcp.Modules.Authentication.Services;
 using ConnectSecureMcp.Modules.ConnectSecure.Caching;
 using ConnectSecureMcp.Modules.ConnectSecure.Events;
-using ConnectSecureMcp.Modules.Triggers;
 using ConnectSecureMcp.Modules.Common.Models;
 
 namespace ConnectSecureMcp.Modules.Common.Metrics;
@@ -29,8 +28,6 @@ internal static class MetricsEndpoint {
             ClientRegistrationStore clients,
             ConnectSecureReadCache readCache,
             EventInboxMetrics events,
-            TriggerMetrics triggers,
-            TriggerOptions triggerOptions,
             HttpContext http) => {
                 if (!IsAuthorized(http)) {
                     return Results.Unauthorized();
@@ -48,9 +45,6 @@ internal static class MetricsEndpoint {
                     AppendCacheCounters(sb, readCache.Metrics);
                 }
                 AppendEventCounters(sb, events);
-                if (triggerOptions.Enabled) {
-                    AppendTriggerCounters(sb, triggers);
-                }
                 return Results.Text(sb.ToString(), "text/plain; version=0.0.4; charset=utf-8");
             });
     }
@@ -83,12 +77,6 @@ internal static class MetricsEndpoint {
         AppendCounter(sb, "cs_mcp_events_deduped_total", metrics.Deduped);
         AppendCounter(sb, "cs_mcp_events_trimmed_total", metrics.Trimmed);
         AppendCounter(sb, "cs_mcp_events_append_failures_total", metrics.Failed);
-    }
-
-    internal static void AppendTriggerCounters(StringBuilder sb, TriggerMetrics metrics) {
-        foreach (var (name, value) in metrics.Counters()) {
-            AppendCounter(sb, name, value);
-        }
     }
 
     private static string TierLabel(ConnectSecureCacheTier tier) => "tier=\"" + tier.ToString().ToLowerInvariant() + "\"";

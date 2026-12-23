@@ -68,14 +68,13 @@ Set `CS_LOG_UPSTREAM_ERRORS=1` (user secret or shell) to see ConnectSecure's rea
 | `Modules/Authentication/` | OAuth 2.1 authorization server, PKCE, DCR, encrypted token storage (file or Redis) |
 | `Modules/ConnectSecure/` | ConnectSecure client and credentials (`Services/`), sign-in at ConnectSecure's identity provider and token renewal (`SignIn/`), the read cache (`Caching/`), the API operation catalog and its overlay (`Catalog/`), raw API tools and the write policy (`RawApi/`), the alert webhook receiver (`Endpoints/`) and the event inbox (`Events/`) |
 | `Modules/Mcp/` | MCP tools (`ConnectSecureMcpTools.*.cs`, one file per area), the toolset registry (`McpToolsets.cs`), the tool filter pipeline with audit, read-only, time and size limits (`McpServerSetup.cs`, `McpToolLimits.cs`), session instructions and HTTP transport options |
-| `Modules/Triggers/` | Outbound CloudEvents triggers for alert events, cron schedules and on-demand fires |
 | `Modules/Channel/` | Claude Code channel (`--channel`) |
 | `Modules/Web/` | The server-rendered pages (Razor components in `Pages/`) with their stylesheets and fonts (`Assets/`, embedded in the binary), following the Sumerian Software styleguide. No inline styles or scripts: the Content-Security-Policy blocks them |
 | `Modules/Common/` | Shared config, security helpers (`SecretEnv`, startup guards, CORS), middleware, metrics, request-path logging (`HotPathLog`) |
 | `Modules/Hosting/` | HTTP and stdio host setup |
 | `schema/` | The bundled ConnectSecure OpenAPI spec (`tools/spec/` updates it) |
 | `helm/connectsecure-mcp/` | Kubernetes chart |
-| `docs/` | Setup guide, MCP surface reference, example trigger routes |
+| `docs/` | Setup guide, usage guide, MCP surface reference |
 | `scripts/` | `local-mcp.sh`, `local-channel.sh` |
 
 Typed tools get a `ConnectSecureClient` for the caller through `WithClient` and call ConnectSecure directly. A new tool must be added to a toolset in `McpToolsets.cs`, or the server refuses to start, and needs MCP annotations (`ReadOnly`, `Destructive`, `Idempotent`, `OpenWorld`) on its `[McpServerTool]` attribute. Tools that change ConnectSecure are registered as writes so `CS_READ_ONLY` refuses them; tools that act on live systems belong in the opt-in `actions` toolset and go through `RunActionAsync`, which previews first.

@@ -103,7 +103,7 @@ internal partial class ConnectSecureMcpTools {
         }
     }
 
-    /// <summary>An asset id as the event inbox and proposals hold it: digits only.</summary>
+    /// <summary>An asset id as the event inbox holds it: digits only.</summary>
     internal static string AssetId(string? raw) =>
         ParseAssetId(raw) is { } id ? Text(id) : throw new ToolInputException(AssetIdHint);
 

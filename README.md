@@ -27,9 +27,7 @@ Release history is in [GitHub Releases](https://github.com/Sumerian-Software/con
 
 ### Alert automation
 - **Webhook → event inbox:** automation such as n8n or your PSA posts ConnectSecure alerts to the server. MCP clients and scheduled tasks work them as a queue (`cs_events_list` / `claim` / `complete`). ConnectSecure's API has no outbound webhook of its own, so something has to relay the alerts: see [docs/SETUP.md#alert-webhook](docs/SETUP.md#alert-webhook).
-- **Triggers:** route alert events, cron schedules or on-demand fires to any external runner as HMAC-signed CloudEvents 1.0 ([docs/triggers.example.json](docs/triggers.example.json)).
 - **Claude Code channel:** push new alert events into a running Claude Code session (`--channel`).
-- **Approve later:** a model or runner proposes a write (`cs_proposal_create`); a technician approves it from any client that can confirm, and it runs once, as them.
 
 ### Production deployment
 - One binary, three modes: desktop **stdio**, **Docker** (HTTP) and **Kubernetes** (Helm; non-root, read-only rootfs, NetworkPolicy).
@@ -43,7 +41,6 @@ Release history is in [GitHub Releases](https://github.com/Sumerian-Software/con
 | [Usage guide](docs/USAGE-GUIDE.md) | Worked examples: vulnerability triage, company reviews, CVE impact, remediation plans, patching, handoffs and ticket notes |
 | [Setup & Deployment](docs/SETUP.md) | Sign-in, stdio, Docker, Helm, alert webhook, configuration reference, troubleshooting |
 | [MCP Surface](docs/MCP-SURFACE.md) | Toolsets and tools, actions safety, raw API tiers and policy, prompts, resources |
-| [Interop spec](docs/INTEROP-SPEC.md) | For runner authors: trigger deliveries, signature verification, `client_credentials`, runner lifecycle |
 | [Updating the API spec](tools/spec/README.md) | Refreshing the OpenAPI catalog when ConnectSecure changes its API |
 
 ## Quick setup
@@ -88,7 +85,7 @@ Reads are cached per sign-in session, so one user never sees another user's cach
 
 ## Metrics
 
-Set `MCP_METRICS_ENABLED=1` and `MCP_METRICS_TOKEN`, then scrape `/metrics` with `Authorization: Bearer <token>`. The metrics cover sessions, OAuth flows, cache hits and evictions, event inbox counters and trigger deliveries.
+Set `MCP_METRICS_ENABLED=1` and `MCP_METRICS_TOKEN`, then scrape `/metrics` with `Authorization: Bearer <token>`. The metrics cover sessions, OAuth flows, cache hits and evictions, and event inbox counters.
 
 ## License
 

@@ -3,8 +3,7 @@ using ConnectSecureMcp.Modules.ConnectSecure.Services;
 namespace ConnectSecureMcp.Modules.Mcp;
 
 /// <summary>
-/// A validated ConnectSecure write: what it calls, a summary a person can approve, and the body to send. Tools build one from
-/// their arguments; proposals rebuild it from stored arguments when someone approves.
+/// A validated ConnectSecure write: what it calls, a summary a person can approve, and the body to send.
 /// </summary>
 internal sealed record WritePlan(string Method, string Path, string? AssetId, string Summary) {
     public object? Body { get; init; }

@@ -1,6 +1,5 @@
 using ConnectSecureMcp.Modules.Authentication.Services;
 using ConnectSecureMcp.Modules.Common.Models;
-using ConnectSecureMcp.Modules.Proposals;
 using ConnectSecureMcp.Modules.ConnectSecure.Caching;
 using ConnectSecureMcp.Modules.ConnectSecure.Catalog;
 using ConnectSecureMcp.Modules.ConnectSecure.Events;
@@ -46,7 +45,6 @@ internal sealed class ConnectSecureModuleRegistrar : IModuleRegistrar {
             sp.GetRequiredService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(),
             sp.GetService<TimeProvider>()));
         AddEventInbox(services, configuration);
-        AddProposals(services, configuration);
         services.AddScoped(sp => new ConnectSecureClientFactory(
             sp.GetRequiredService<ConnectSecureSettings>(),
             sp.GetRequiredService<McpAuthenticationService>(),
@@ -88,15 +86,6 @@ internal sealed class ConnectSecureModuleRegistrar : IModuleRegistrar {
             sp.GetService<StackExchange.Redis.IConnectionMultiplexer>() is { } redis
                 ? new RedisEventInbox(redis, options, sp.GetService<TimeProvider>() ?? TimeProvider.System)
                 : new MemoryEventInbox(options, sp.GetService<TimeProvider>() ?? TimeProvider.System));
-    }
-
-    private static void AddProposals(IServiceCollection services, IConfiguration configuration) {
-        var options = ProposalOptions.FromConfiguration(configuration);
-        services.AddSingleton(options);
-        services.AddSingleton<IProposalStore>(sp =>
-            sp.GetService<StackExchange.Redis.IConnectionMultiplexer>() is { } redis
-                ? new RedisProposalStore(redis, options, sp.GetService<TimeProvider>() ?? TimeProvider.System)
-                : new MemoryProposalStore(options, sp.GetService<TimeProvider>() ?? TimeProvider.System));
     }
 
     private static void AddApiCatalog(IServiceCollection services) {
