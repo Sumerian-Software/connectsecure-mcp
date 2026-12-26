@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Version numbers match [
 
 ## [Unreleased]
 
+### Fixed
+- Confirmation prompts work with clients on the 2026-07-28 MCP protocol, and accepting the prompt is enough: there is no checkbox to tick.
+
+### Security
+- A confirmation prompt that fails stops the write. An action no longer returns a `confirmation_token` the model could use itself.
+
 ## [0.1.0-alpha.1] - 2026-12-23
 
 ### Added

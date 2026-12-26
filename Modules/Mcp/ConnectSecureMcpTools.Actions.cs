@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using ConnectSecureMcp.Modules.Common.Models;
 using ConnectSecureMcp.Modules.ConnectSecure.Caching;
@@ -42,10 +43,10 @@ internal sealed partial class ConnectSecureMcpTools {
         [Description("FULLSCAN, ADSCAN (Active Directory), NETWORKSCAN or COMPLIANCE")] string scan_type,
         [Description("true to do it; anything else previews")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
-        McpServer? server = null,
+        RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
         CancellationToken cancellationToken = default) =>
-        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, context, tokens, confirm, confirmation_token,
             ScanAgentPlan(agent_id, company_id, scan_type), cancellationToken);
 
     internal static WritePlan ScanAgentPlan(long agent_id, long company_id, string scan_type) {
@@ -73,10 +74,10 @@ internal sealed partial class ConnectSecureMcpTools {
         [Description("Ids of the company's external discovery settings to scan")] long[] discovery_settings,
         [Description("true to do it; anything else previews")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
-        McpServer? server = null,
+        RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
         CancellationToken cancellationToken = default) =>
-        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, context, tokens, confirm, confirmation_token,
             ExternalScanPlan(company_id, discovery_settings), cancellationToken);
 
     internal static WritePlan ExternalScanPlan(long company_id, long[] discovery_settings) {
@@ -104,10 +105,10 @@ internal sealed partial class ConnectSecureMcpTools {
         [Description("Restart the computers after patching")] bool trigger_reboot = false,
         [Description("true to do it; anything else previews")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
-        McpServer? server = null,
+        RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
         CancellationToken cancellationToken = default) =>
-        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, context, tokens, confirm, confirmation_token,
             PatchAssetsPlan(company_id, asset_ids, product, patch_type, trigger_reboot), cancellationToken);
 
     internal static WritePlan PatchAssetsPlan(long company_id, long[] asset_ids, string product, string? patch_type, bool trigger_reboot) {
@@ -153,10 +154,10 @@ internal sealed partial class ConnectSecureMcpTools {
         [Description("Email of the ConnectSecure user who approves it")] string approver,
         [Description("true to do it; anything else previews")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
-        McpServer? server = null,
+        RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
         CancellationToken cancellationToken = default) =>
-        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, context, tokens, confirm, confirmation_token,
             SuppressProblemPlan(asset_id, problem_id, reason, until, approver), cancellationToken);
 
     internal static WritePlan SuppressProblemPlan(long asset_id, long problem_id, string reason, string until, string approver) {
@@ -217,10 +218,10 @@ internal sealed partial class ConnectSecureMcpTools {
         [Description("Why, up to 250 characters; ConnectSecure keeps it with the record")] string comment,
         [Description("true to do it; anything else previews")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
-        McpServer? server = null,
+        RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
         CancellationToken cancellationToken = default) =>
-        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, context, tokens, confirm, confirmation_token,
             CloseSuppressionPlan(suppression_id, decision, comment), cancellationToken);
 
     internal static WritePlan CloseSuppressionPlan(long suppression_id, string decision, string comment) {
@@ -286,12 +287,27 @@ internal sealed partial class ConnectSecureMcpTools {
             : throw new ToolInputException($"{name} must be positive integers");
     }
 
+    /// <summary>Asks the user, and accepts an approval carried back by the client only for the request it was given for.</summary>
+    private static async Task<ElicitationOutcome> AskAsync(
+        RequestContext<CallToolRequestParams>? context, ApiConfirmationTokens? tokens, ApiConfirmationBinding binding, string message,
+        CancellationToken cancellationToken) {
+        if (tokens is null) {
+            return McpInteractions.CanAsk(context?.Server) ? ElicitationOutcome.Failed : ElicitationOutcome.Unsupported;
+        }
+        var outcome = await McpInteractions.TryConfirmAsync(context, message, () => tokens.Issue(binding).Token, cancellationToken).ConfigureAwait(false);
+        if (outcome == ElicitationOutcome.Confirmed && McpInteractions.ApprovalToken(context) is { } approval
+            && await tokens.RedeemAsync(approval, binding, cancellationToken).ConfigureAwait(false) is not ApiConfirmationResult.Valid and var refused) {
+            throw new ToolInputException($"{TokenProblem(refused)} Nothing ran; call again to ask the user once more.");
+        }
+        return outcome;
+    }
+
     private static Task<string> RunActionAsync(
         ConnectSecureClientFactory clientFactory,
         IHttpContextAccessor? httpContextAccessor,
         AppConfig appConfig,
         ApiPolicy policy,
-        McpServer? server,
+        RequestContext<CallToolRequestParams>? context,
         ApiConfirmationTokens? tokens,
         bool confirm,
         string? confirmationToken,
@@ -306,9 +322,9 @@ internal sealed partial class ConnectSecureMcpTools {
             var body = plan.PrepareBody is { } prepare ? await prepare(client, cancellationToken).ConfigureAwait(false) : plan.Body;
 
             // Ask the user whenever the client can, so confirm=true from the model never approves an action on its own.
-            var outcome = await McpInteractions.TryConfirmAsync(server, $"ConnectSecure: {target}?", cancellationToken).ConfigureAwait(false);
-            var tokenRun = outcome == ElicitationOutcome.Unsupported && !policy.Options.RequireHumanConfirmation && tokens is not null;
             var binding = ApiConfirmationBinding.For(plan.Method, plan.Path, JsonSerializer.SerializeToNode(body), client.SessionId);
+            var outcome = await AskAsync(context, tokens, binding, $"ConnectSecure: {target}?", cancellationToken).ConfigureAwait(false);
+            var tokenRun = outcome == ElicitationOutcome.Unsupported && !policy.Options.RequireHumanConfirmation && tokens is not null;
             var redeemed = tokenRun && confirm && confirmationToken is { Length: > 0 }
                 ? await tokens!.RedeemAsync(confirmationToken, binding, cancellationToken).ConfigureAwait(false)
                 : (ApiConfirmationResult?)null;
@@ -323,6 +339,7 @@ internal sealed partial class ConnectSecureMcpTools {
                     confirmation_token = tokenRun ? issued.Token : null,
                     expires_at = tokenRun ? issued.ExpiresAt.ToString("O", CultureInfo.InvariantCulture) : null,
                     next_step = outcome == ElicitationOutcome.Declined ? "The user declined. Nothing ran."
+                        : outcome == ElicitationOutcome.Failed ? PromptFailed
                         : policy.Options.RequireHumanConfirmation || tokens is null ? NoHumanConfirmation
                         : redeemed is { } failed ? $"{TokenProblem(failed)} {ConfirmHint}"
                         : ConfirmHint
