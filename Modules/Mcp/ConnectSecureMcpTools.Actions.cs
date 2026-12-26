@@ -31,7 +31,7 @@ internal sealed partial class ConnectSecureMcpTools {
     };
 
     [McpServerTool(ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = true)]
-    [Description("Start a scan with a ConnectSecure agent. Without confirm=true and the confirmation_token from its preview it only previews. " +
+    [Description("Start a scan with a ConnectSecure agent. The client asks the user to approve, then it runs; a client that can't ask gets a preview and a confirmation_token instead. " +
                  "Follow it with cs_list_agents: last_scanned_time moves when the scan finishes. cs_list_jobs shows probe scans and failures.")]
     public static Task<string> CsScanAgent(
         ConnectSecureClientFactory clientFactory,
@@ -41,7 +41,7 @@ internal sealed partial class ConnectSecureMcpTools {
         [Description("Agent id from cs_list_agents")] long agent_id,
         [Description("The agent's company_id")] long company_id,
         [Description("FULLSCAN, ADSCAN (Active Directory), NETWORKSCAN or COMPLIANCE")] string scan_type,
-        [Description("true to do it; anything else previews")] bool confirm = false,
+        [Description("Only after a preview: true, with its confirmation_token, to do it")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
@@ -63,7 +63,7 @@ internal sealed partial class ConnectSecureMcpTools {
     }
 
     [McpServerTool(ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = true)]
-    [Description("Start an external (internet-facing) scan of a company's configured targets. Without confirm=true and the confirmation_token from its preview it only previews. " +
+    [Description("Start an external (internet-facing) scan of a company's configured targets. The client asks the user to approve, then it runs; a client that can't ask gets a preview and a confirmation_token instead. " +
                  "Find the target ids with cs_api_get on /r/company/discovery_settings.")]
     public static Task<string> CsExternalScan(
         ConnectSecureClientFactory clientFactory,
@@ -72,7 +72,7 @@ internal sealed partial class ConnectSecureMcpTools {
         ApiPolicy policy,
         [Description("Company id")] long company_id,
         [Description("Ids of the company's external discovery settings to scan")] long[] discovery_settings,
-        [Description("true to do it; anything else previews")] bool confirm = false,
+        [Description("Only after a preview: true, with its confirmation_token, to do it")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
@@ -92,7 +92,7 @@ internal sealed partial class ConnectSecureMcpTools {
 
     [McpServerTool(ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
     [Description("Patch an application or the operating system on specific assets now. It changes live computers, and with trigger_reboot=true restarts them. " +
-                 "Without confirm=true and the confirmation_token from its preview it only previews. Confirm the assets and product with the user first. When cs_list_remediations gives the product's remediation_action as Uninstall, this may remove it.")]
+                 "The client asks the user to approve, then it runs; a client that can't ask gets a preview and a confirmation_token instead. Confirm the assets and product with the user first. When cs_list_remediations gives the product's remediation_action as Uninstall, this may remove it.")]
     public static Task<string> CsPatchAssets(
         ConnectSecureClientFactory clientFactory,
         IHttpContextAccessor? httpContextAccessor,
@@ -103,7 +103,7 @@ internal sealed partial class ConnectSecureMcpTools {
         [Description("Product to patch, exactly as cs_list_remediations gives it, e.g. 7-Zip, or the OS name for patch_type=os")] string product,
         [Description("application (default) or os")] string patch_type = "application",
         [Description("Restart the computers after patching")] bool trigger_reboot = false,
-        [Description("true to do it; anything else previews")] bool confirm = false,
+        [Description("Only after a preview: true, with its confirmation_token, to do it")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
@@ -141,7 +141,7 @@ internal sealed partial class ConnectSecureMcpTools {
 
     [McpServerTool(ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
     [Description("Ask to suppress a problem (accept the risk) on one asset until a date. It creates an open request that the approver decides on in ConnectSecure. " +
-                 "Without confirm=true and the confirmation_token from its preview it only previews.")]
+                 "The client asks the user to approve, then it runs; a client that can't ask gets a preview and a confirmation_token instead.")]
     public static Task<string> CsSuppressProblem(
         ConnectSecureClientFactory clientFactory,
         IHttpContextAccessor? httpContextAccessor,
@@ -152,7 +152,7 @@ internal sealed partial class ConnectSecureMcpTools {
         [Description("Why the risk is accepted")] string reason,
         [Description("Last day of the suppression, YYYY-MM-DD")] string until,
         [Description("Email of the ConnectSecure user who approves it")] string approver,
-        [Description("true to do it; anything else previews")] bool confirm = false,
+        [Description("Only after a preview: true, with its confirmation_token, to do it")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
@@ -207,7 +207,7 @@ internal sealed partial class ConnectSecureMcpTools {
 
     [McpServerTool(ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
     [Description("Reject an open suppression request, or end an approved suppression so the problem counts as a risk again. It can't approve one: a person does that in ConnectSecure. " +
-                 "Without confirm=true and the confirmation_token from its preview it only previews.")]
+                 "The client asks the user to approve, then it runs; a client that can't ask gets a preview and a confirmation_token instead.")]
     public static Task<string> CsCloseSuppression(
         ConnectSecureClientFactory clientFactory,
         IHttpContextAccessor? httpContextAccessor,
@@ -216,7 +216,7 @@ internal sealed partial class ConnectSecureMcpTools {
         [Description("Suppression id from cs_list_suppressions")] long suppression_id,
         [Description("reject (an Open request) or end (an Approved suppression)")] string decision,
         [Description("Why, up to 250 characters; ConnectSecure keeps it with the record")] string comment,
-        [Description("true to do it; anything else previews")] bool confirm = false,
+        [Description("Only after a preview: true, with its confirmation_token, to do it")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
