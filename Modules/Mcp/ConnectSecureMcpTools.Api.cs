@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using ConnectSecureMcp.Modules.Common.Models;
 using ConnectSecureMcp.Modules.ConnectSecure.RawApi;
@@ -66,13 +67,13 @@ internal partial class ConnectSecureMcpTools {
         [Description("JSON body object; omit when the endpoint takes none")] JsonElement? body = null,
         [Description("true to execute with confirmation_token; false for a dry run only")] bool? confirm = null,
         [Description("Token from a previous dry run of this exact request")] string? confirmation_token = null,
-        McpServer? server = null,
+        RequestContext<CallToolRequestParams>? context = null,
         CancellationToken cancellationToken = default) {
         var client = await clientFactory.CreateClientAsync(GetContext(httpContextAccessor), cancellationToken).ConfigureAwait(false);
         if (client == null) {
             return ConnectSecureMcpConstants.AuthRequiredMessage(appConfig);
         }
-        if (!McpInteractions.CanAsk(server)) {
+        if (!McpInteractions.CanAsk(context?.Server)) {
             var direct = await api.InvokeAsync(client, endpoint, method, body, confirm, confirmation_token, cancellationToken).ConfigureAwait(false);
             return api.Policy.Options.RequireHumanConfirmation
                 ? McpInteractions.WithoutConfirmationToken(direct, NoHumanConfirmation)
@@ -84,11 +85,15 @@ internal partial class ConnectSecureMcpTools {
         if (confirm == false || !McpInteractions.TryExtractPendingConfirmation(result, out var pendingToken, out var summary)) {
             return McpInteractions.WithoutConfirmationToken(result, "Nothing was changed. Call again without confirm=false to ask the user.");
         }
-        var outcome = await McpInteractions.TryConfirmAsync(server, summary, cancellationToken).ConfigureAwait(false);
+        var outcome = await McpInteractions.TryConfirmAsync(context, summary, () => pendingToken, cancellationToken).ConfigureAwait(false);
         return outcome == ElicitationOutcome.Confirmed
-            ? await api.InvokeAsync(client, endpoint, method, body, confirm: true, confirmationToken: pendingToken, cancellationToken).ConfigureAwait(false)
-            : McpInteractions.WithoutConfirmationToken(result, "The user declined. Nothing was changed.");
+            ? await api.InvokeAsync(client, endpoint, method, body, confirm: true,
+                confirmationToken: McpInteractions.ApprovalToken(context) ?? pendingToken, cancellationToken).ConfigureAwait(false)
+            : McpInteractions.WithoutConfirmationToken(result,
+                outcome == ElicitationOutcome.Declined ? "The user declined. Nothing was changed." : PromptFailed);
     }
+
+    internal const string PromptFailed = "Nothing was changed. The MCP client couldn't show its confirmation prompt; try again.";
 
     internal const string NoHumanConfirmation =
         "Nothing was changed. This server requires a person to confirm this write, and this MCP client can't ask them " +
